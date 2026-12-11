@@ -7,10 +7,11 @@ import storeIcon from '../../assets/platforms/store.png'
 import taobaoIcon from '../../assets/platforms/taobao.png'
 import wechatIcon from '../../assets/platforms/wechat.png'
 import type { AccountCardViewModel } from './components/account-card-types'
-import type { DictData, Member, MemberTag, StoreAccount } from '../../services/api'
+import type { Member, MemberTag, StoreAccount } from '../../services/api'
 import { formatDateTime, parseDateTime, formatMoney, formatQuantity as formatQty } from '../../shared/format'
 import { memberLabel } from '../../shared/member'
 import { toast } from '../../shared/feedback'
+import { mapDict } from '../../shared/dict'
 
 export function useAccountDisplay(deps: {
   channelDict: Ref<Record<string, string>>
@@ -27,16 +28,6 @@ export function useAccountDisplay(deps: {
     // const errandFee = Number(item.errand_fee || 0)
     const roundAmount = Number(item.round_amount || 0)
     return Math.max(0, Math.round((total - roundAmount) * 100) / 100)
-  }
-
-  function mapDict(rows: DictData[]) {
-    const map: Record<string, string> = {}
-    rows.forEach((r) => {
-      const value = String(r?.value || '').trim()
-      if (!value) return
-      map[value] = String(r?.label || r?.value || '').trim() || value
-    })
-    return map
   }
 
   function channelLabel(channel?: string) {

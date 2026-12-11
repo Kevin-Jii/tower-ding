@@ -10,40 +10,14 @@ import type {
 import { toastError, toastSuccess } from "../../shared/feedback";
 import { formatMoney, formatQuantity } from "../../shared/format";
 
+import { createBillCanvas, type BillCanvasNode } from "./bill-canvas";
+
 import {
   accountAmount,
   formatBillDate,
   formatBillTime,
   itemAmount,
 } from "./bill-format";
-
-// ==========================================
-// Canvas 类型（按实际调用的 2d 上下文成员定义）
-// ==========================================
-
-type BillCanvasContext = {
-  font: unknown;
-  fillStyle: unknown;
-  strokeStyle: unknown;
-  textBaseline: unknown;
-  lineWidth: unknown;
-  fillText: (text: string, x: number, y: number) => void;
-  beginPath: () => void;
-  moveTo: (x: number, y: number) => void;
-  lineTo: (x: number, y: number) => void;
-  quadraticCurveTo: (cpx: number, cpy: number, x: number, y: number) => void;
-  closePath: () => void;
-  fill: () => void;
-  stroke: () => void;
-  scale: (x: number, y: number) => void;
-  fillRect: (x: number, y: number, width: number, height: number) => void;
-};
-
-type BillCanvasNode = {
-  width: number;
-  height: number;
-  getContext: (type: "2d") => BillCanvasContext;
-};
 
 export function useBillShare(deps: {
   member: Ref<MemberUnsettledAccountGroup | null>;
@@ -54,98 +28,6 @@ export function useBillShare(deps: {
   const { member, accounts, totalAmount, totalItemCount } = deps;
 
   const sharing = ref(false);
-
-  // ==========================================
-  // Canvas：文字
-  // ==========================================
-
-  function drawText(
-    ctx: BillCanvasContext,
-    text: string,
-    x: number,
-    y: number,
-    fontSize: number,
-    color: string,
-    fontWeight = "normal",
-  ) {
-    ctx.font = `${fontWeight} ${fontSize}px sans-serif`;
-
-    ctx.fillStyle = color;
-
-    ctx.textBaseline = "alphabetic";
-
-    ctx.fillText(String(text ?? ""), x, y);
-  }
-
-  // ==========================================
-  // Canvas：圆角矩形
-  // ==========================================
-
-  function drawRoundRect(
-    ctx: BillCanvasContext,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    radius: number,
-    fillStyle: string,
-  ) {
-    ctx.beginPath();
-
-    ctx.moveTo(x + radius, y);
-
-    ctx.lineTo(x + width - radius, y);
-
-    ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-
-    ctx.lineTo(x + width, y + height - radius);
-
-    ctx.quadraticCurveTo(
-      x + width,
-      y + height,
-      x + width - radius,
-      y + height,
-    );
-
-    ctx.lineTo(x + radius, y + height);
-
-    ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-
-    ctx.lineTo(x, y + radius);
-
-    ctx.quadraticCurveTo(x, y, x + radius, y);
-
-    ctx.closePath();
-
-    ctx.fillStyle = fillStyle;
-
-    ctx.fill();
-  }
-
-  // ==========================================
-  // Canvas：分割线
-  // ==========================================
-
-  function drawLine(
-    ctx: BillCanvasContext,
-    x1: number,
-    y1: number,
-    x2: number,
-    y2: number,
-    color = "#E8EDF2",
-  ) {
-    ctx.strokeStyle = color;
-
-    ctx.lineWidth = 1;
-
-    ctx.beginPath();
-
-    ctx.moveTo(x1, y1);
-
-    ctx.lineTo(x2, y2);
-
-    ctx.stroke();
-  }
 
   // ==========================================
   // Canvas：生成客户账单
@@ -238,6 +120,13 @@ export function useBillShare(deps: {
 
       ctx.scale(dpr, dpr);
 
+      const { drawText, drawLine, drawRoundRect } = createBillCanvas(ctx, {
+        textColor: "#17202A",
+        lineColor: "#E8EDF2",
+        fontFamily: "sans-serif",
+        textBaseline: "alphabetic",
+      });
+
       // ======================================
       // 背景
       // ======================================
@@ -250,33 +139,32 @@ export function useBillShare(deps: {
       // 顶部账单
       // ======================================
 
-      drawRoundRect(ctx, 32, 32, width - 64, 326, 20, "#FFFFFF");
+      drawRoundRect(32, 32, width - 64, 326, 20, "#FFFFFF");
 
       // 顶部小标题
 
-      drawText(ctx, "消费账单", 64, 82, 22, "#7B8798", "bold");
+      drawText("消费账单", 64, 82, 22, "#7B8798", "bold");
 
       // 客户名称
 
       const customerName =
         member.value.name || member.value.phone || `会员 #${member.value.id}`;
 
-      drawText(ctx, customerName, 64, 135, 36, "#17202A", "bold");
+      drawText(customerName, 64, 135, 36, "#17202A", "bold");
 
       // 手机号
 
       if (member.value.phone) {
-        drawText(ctx, member.value.phone, 64, 169, 20, "#8A96A8");
+        drawText(member.value.phone, 64, 169, 20, "#8A96A8");
       }
 
       // 金额标签
 
-      drawText(ctx, "待结账金额", 64, 220, 20, "#7B8798", "bold");
+      drawText("待结账金额", 64, 220, 20, "#7B8798", "bold");
 
       // 总金额
 
       drawText(
-        ctx,
         `¥ ${formatMoney(totalAmount.value)}`,
         64,
         280,
@@ -288,7 +176,6 @@ export function useBillShare(deps: {
       // 消费笔数
 
       drawText(
-        ctx,
         `共 ${accounts.value.length} 笔消费`,
         64,
         320,
@@ -314,7 +201,7 @@ export function useBillShare(deps: {
         // 卡片
         // =================================
 
-        drawRoundRect(ctx, 32, y, width - 64, billHeight, 18, "#FFFFFF");
+        drawRoundRect(32, y, width - 64, billHeight, 18, "#FFFFFF");
 
         // =================================
         // 日期
@@ -323,7 +210,6 @@ export function useBillShare(deps: {
         const billDate = account.account_date || account.created_at;
 
         drawText(
-          ctx,
           formatBillDate(billDate),
           64,
           y + 54,
@@ -333,7 +219,6 @@ export function useBillShare(deps: {
         );
 
         drawText(
-          ctx,
           formatBillTime(billDate),
           64,
           y + 88,
@@ -345,7 +230,6 @@ export function useBillShare(deps: {
         // 编号
 
         drawText(
-          ctx,
           `NO.${String(accountIndex + 1).padStart(2, "0")}`,
           590,
           y + 54,
@@ -357,7 +241,6 @@ export function useBillShare(deps: {
         // 单笔金额
 
         drawText(
-          ctx,
           `¥ ${formatMoney(accountAmount(account))}`,
           490,
           y + 99,
@@ -370,7 +253,7 @@ export function useBillShare(deps: {
         // 分割线
         // =================================
 
-        drawLine(ctx, 64, y + 124, 686, y + 124);
+        drawLine(64, y + 124, 686, y + 124);
 
         // =================================
         // 商品
@@ -379,7 +262,7 @@ export function useBillShare(deps: {
         let productY = y + 169;
 
         if (!items.length) {
-          drawText(ctx, "暂无商品明细", 64, productY, 19, "#8A96A8");
+          drawText("暂无商品明细", 64, productY, 19, "#8A96A8");
         } else {
           items.forEach((item, itemIndex) => {
             const productName =
@@ -391,7 +274,7 @@ export function useBillShare(deps: {
 
             // 商品名称
 
-            drawText(ctx, productName, 64, productY, 21, "#17202A", "bold");
+            drawText(productName, 64, productY, 21, "#17202A", "bold");
 
             // 数量 / 规格
 
@@ -401,12 +284,11 @@ export function useBillShare(deps: {
               productDesc += ` · ${item.spec}`;
             }
 
-            drawText(ctx, productDesc, 64, productY + 30, 18, "#7B8798");
+            drawText(productDesc, 64, productY + 30, 18, "#7B8798");
 
             // 商品金额
 
             drawText(
-              ctx,
               `¥ ${formatMoney(itemAmount(item))}`,
               560,
               productY + 7,
@@ -420,7 +302,7 @@ export function useBillShare(deps: {
             // 商品分割线
 
             if (itemIndex < items.length - 1) {
-              drawLine(ctx, 64, productY - 25, 686, productY - 25, "#F0F2F5");
+              drawLine(64, productY - 25, 686, productY - 25, "#F0F2F5");
             }
           });
         }
@@ -431,10 +313,9 @@ export function useBillShare(deps: {
 
         const footerY = y + billHeight - billFooterHeight;
 
-        drawLine(ctx, 64, footerY, 686, footerY);
+        drawLine(64, footerY, 686, footerY);
 
         drawText(
-          ctx,
           `共 ${items.length} 项商品`,
           64,
           footerY + 45,
@@ -442,7 +323,7 @@ export function useBillShare(deps: {
           "#8A96A8",
         );
 
-        drawText(ctx, "未结账", 620, footerY + 45, 18, "#C85B16", "bold");
+        drawText("未结账", 620, footerY + 45, 18, "#C85B16", "bold");
 
         y += billHeight + billGap;
       });
@@ -451,12 +332,11 @@ export function useBillShare(deps: {
       // 底部总计
       // ======================================
 
-      drawRoundRect(ctx, 32, y, width - 64, 220, 20, "#17202A");
+      drawRoundRect(32, y, width - 64, 220, 20, "#17202A");
 
-      drawText(ctx, "全部未结账单", 64, y + 55, 21, "#AEB8C5", "bold");
+      drawText("全部未结账单", 64, y + 55, 21, "#AEB8C5", "bold");
 
       drawText(
-        ctx,
         `¥ ${formatMoney(totalAmount.value)}`,
         64,
         y + 118,
@@ -466,7 +346,6 @@ export function useBillShare(deps: {
       );
 
       drawText(
-        ctx,
         `共 ${accounts.value.length} 笔消费 · ${totalItemCount.value} 项商品`,
         64,
         y + 168,

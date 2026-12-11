@@ -81,6 +81,11 @@ export function pad2(value: number) {
   return String(value).padStart(2, '0')
 }
 
+/** Date 转 yyyy-MM-dd（本地时区） */
+export function formatDateValue(date: Date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+}
+
 type InputEventLike = {
   detail?: {
     value?: string | number

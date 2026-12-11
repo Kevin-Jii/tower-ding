@@ -73,12 +73,16 @@ import {
   listB2BCustomers,
   listB2BPrices,
   type B2BCustomer,
-  type B2BPrice,
 } from "../../services/api";
 
 import { useAuthStore } from "../../stores/auth";
 
-import { formatMoney, moneyInputValue } from "../../shared/format";
+import { toast, toastError, toastSuccess } from "../../shared/feedback";
+import { formatDateValue, formatMoney, moneyInputValue } from "../../shared/format";
+import type { ValueChangeEvent } from "../../shared/ui";
+
+import { useCustomerPrices } from "./use-customer-prices";
+import { useSupplyOrderLines } from "./use-supply-order-lines";
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -94,36 +98,13 @@ const todayDate = formatDateValue(new Date());
 const orderDate = ref(todayDate);
 
 const customers = ref<B2BCustomer[]>([]);
-const prices = ref<B2BPrice[]>([]);
 
 const customerId = ref(initialCustomerId);
-
-const lines = ref<any[]>([newOrderLine()]);
 
 const paidAmount = ref("");
 const remark = ref("");
 
 const saving = ref(false);
-
-// =========================
-// 基础方法
-// =========================
-
-function newOrderLine() {
-  return {
-    price_id: 0,
-    quantity: "1",
-  };
-}
-
-function formatDateValue(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
 
 // =========================
 // 客户
@@ -159,189 +140,33 @@ const selectedCustomer = computed(() => {
 });
 
 // =========================
-// 价格匹配
-//
-// 优先级：
-// 1. 客户专属价格
-// 2. 客户价格等级
-// 3. 默认价格
+// 供货价与商品明细
 // =========================
 
-function priceMatchesCustomer(price: B2BPrice, customer: B2BCustomer) {
-  const currentCustomerId = Number(customer.id || 0);
+const {
+  prices,
+  customerPrices,
+  priceOptions,
+  selectedLinePrice,
+  linePriceIndex,
+  linePriceLabel,
+} = useCustomerPrices({ selectedCustomer });
 
-  const priceCustomerId = Number(price.customer_id || 0);
-
-  const customerLevel = String(customer.price_level || "").trim();
-
-  const priceLevel = String(price.price_level || "").trim();
-
-  // 客户专属价格
-  if (priceCustomerId > 0) {
-    return priceCustomerId === currentCustomerId;
-  }
-
-  // 客户有价格等级
-  if (customerLevel) {
-    return priceLevel === customerLevel;
-  }
-
-  // 客户没有价格等级
-  // 只使用默认价格
-  return !priceLevel;
-}
-
-/**
- * 当前客户可使用的全部价格
- */
-const customerPrices = computed(() => {
-  const customer = selectedCustomer.value;
-
-  if (!customer) {
-    return [];
-  }
-
-  return prices.value.filter((price) =>
-    priceMatchesCustomer(price, customer),
-  );
-});
-
-/**
- * Picker 使用的价格列表
- */
-const priceOptions = computed(() => {
-  return [...customerPrices.value].sort(comparePrices).map((price) => ({
-    label: `${getProductName(price)} / ${getUnitName(
-      price,
-    )} / ¥${formatMoney(price.supply_price)}`,
-
-    value: Number(price.id),
-  }));
-});
-
-function comparePrices(a: B2BPrice, b: B2BPrice) {
-  const categorySort = compareSort(getPriceCategorySort(a), getPriceCategorySort(b));
-  if (categorySort) {
-    return categorySort;
-  }
-
-  const categoryId = Number(a.product?.category_id || 0) - Number(b.product?.category_id || 0);
-  if (categoryId) {
-    return categoryId;
-  }
-
-  const name = getProductName(a).localeCompare(getProductName(b), "zh-Hans");
-  if (name) {
-    return name;
-  }
-
-  return Number(a.id || 0) - Number(b.id || 0);
-}
-
-function getPriceCategorySort(price: B2BPrice) {
-  const sort = Number(price.product?.category?.sort);
-  return Number.isFinite(sort) ? sort : null;
-}
-
-function compareSort(a: number | null, b: number | null) {
-  const leftValid = a != null;
-  const rightValid = b != null;
-  if (!leftValid && !rightValid) return 0;
-  if (!leftValid) return 1;
-  if (!rightValid) return -1;
-  return a - b;
-}
-
-function getProductName(price: B2BPrice) {
-  return (
-    price.product?.name ||
-    price.product?.product_name ||
-    `商品 #${price.product_id}`
-  );
-}
-
-function getUnitName(price: B2BPrice) {
-  return price.unit_name || price.unit_spec?.unit_name || "-";
-}
-
-// =========================
-// 商品价格
-// =========================
-
-/**
- * 根据 price_id 找到真实价格
- */
-function selectedLinePrice(line: { price_id: number }) {
-  const priceId = Number(line.price_id || 0);
-
-  if (!priceId) {
-    return undefined;
-  }
-
-  return customerPrices.value.find((price) => Number(price.id) === priceId);
-}
-
-/**
- * price_id → Picker index
- *
- * 注意：
- * price_id 是数据库 ID
- * Picker value 是数组下标
- */
-function linePriceIndex(line: { price_id: number }) {
-  const priceId = Number(line.price_id || 0);
-
-  const index = priceOptions.value.findIndex(
-    (item) => Number(item.value) === priceId,
-  );
-
-  return index >= 0 ? index : 0;
-}
-
-/**
- * 获取 Picker 显示文本
- */
-function linePriceLabel(line: { price_id: number }) {
-  const price = selectedLinePrice(line);
-
-  if (!price) {
-    return "请选择供货价";
-  }
-
-  const option = priceOptions.value.find(
-    (item) => Number(item.value) === Number(price.id),
-  );
-
-  return option?.label || "请选择供货价";
-}
-
-/**
- * Picker index → price_id
- */
-function onLinePriceChange(lineIdx: number, event: any) {
-  const index = Number(event?.detail?.value ?? 0);
-
-  const line = lines.value[lineIdx];
-
-  if (!line) {
-    return;
-  }
-
-  const option = priceOptions.value[index];
-
-  if (!option) {
-    line.price_id = 0;
-    return;
-  }
-
-  line.price_id = Number(option.value);
-}
+const {
+  lines,
+  resetLines,
+  addLine,
+  removeLine,
+  onLinePriceChange,
+  onLineQtyInput,
+  orderTotalAmount,
+} = useSupplyOrderLines({ selectedLinePrice, priceOptions });
 
 // =========================
 // 客户切换
 // =========================
 
-function onCustomerChange(event: any) {
+function onCustomerChange(event: ValueChangeEvent<number>) {
   const index = Number(event?.detail?.value ?? 0);
 
   const option = customerOptions.value[index];
@@ -351,36 +176,22 @@ function onCustomerChange(event: any) {
   // 切换客户后必须清空商品
   // 防止旧客户的 price_id
   // 继续残留
-  lines.value = [newOrderLine()];
+  resetLines();
 }
 
 // =========================
 // 日期
 // =========================
 
-function onOrderDateChange(event: any) {
+function onOrderDateChange(event: ValueChangeEvent) {
   orderDate.value = String(event?.detail?.value || todayDate);
-}
-
-// =========================
-// 数量
-// =========================
-
-function onLineQtyInput(lineIdx: number, event: any) {
-  const line = lines.value[lineIdx];
-
-  if (!line) {
-    return;
-  }
-
-  line.quantity = moneyInputValue(event);
 }
 
 // =========================
 // 已收金额
 // =========================
 
-function onPaidInput(event: any) {
+function onPaidInput(event: ValueChangeEvent) {
   paidAmount.value = moneyInputValue(event);
 }
 
@@ -388,40 +199,8 @@ function onPaidInput(event: any) {
 // 备注
 // =========================
 
-function onRemarkInput(event: any) {
+function onRemarkInput(event: ValueChangeEvent) {
   remark.value = String(event?.detail?.value || "");
-}
-
-// =========================
-// 商品合计
-// =========================
-
-const orderTotalAmount = computed(() => {
-  return lines.value.reduce((sum, line) => {
-    const price = selectedLinePrice(line);
-
-    const unitPrice = Number(price?.supply_price || 0);
-
-    const quantity = Number(line.quantity || 0);
-
-    return sum + unitPrice * quantity;
-  }, 0);
-});
-
-// =========================
-// 商品操作
-// =========================
-
-function addLine() {
-  lines.value.push(newOrderLine());
-}
-
-function removeLine(index: number) {
-  if (lines.value.length <= 1) {
-    return;
-  }
-
-  lines.value.splice(index, 1);
 }
 
 // =========================
@@ -469,25 +248,29 @@ async function refresh() {
     if (customers.value.length && !hasSelectedCustomer) {
       customerId.value = Number(customers.value[0]?.id || 0);
 
-      lines.value = [newOrderLine()];
+      resetLines();
     }
 
     if (!customers.value.length) {
       customerId.value = 0;
-      lines.value = [newOrderLine()];
+      resetLines();
     }
-  } catch (error: any) {
-    Taro.showToast({
-      title: error?.message || "加载失败",
-
-      icon: "none",
-    });
+  } catch (error) {
+    toastError(error, "加载失败");
   }
 }
 
 // =========================
 // 提交供货单
 // =========================
+
+interface SupplyOrderItemPayload {
+  product_id?: number;
+  unit_spec_id?: number;
+  quantity: number;
+  supply_price?: number;
+  remark: string;
+}
 
 async function submitOrder() {
   if (!auth.token || saving.value) {
@@ -496,36 +279,26 @@ async function submitOrder() {
 
   // 客户
   if (!customerId.value) {
-    Taro.showToast({
-      title: "请选择客户",
-      icon: "none",
-    });
+    toast("请选择客户");
 
     return;
   }
 
   // 日期
   if (!orderDate.value) {
-    Taro.showToast({
-      title: "请选择供货日期",
-      icon: "none",
-    });
+    toast("请选择供货日期");
 
     return;
   }
 
   // 价格
   if (!customerPrices.value.length) {
-    Taro.showToast({
-      title: "该客户暂无可用供货价",
-
-      icon: "none",
-    });
+    toast("该客户暂无可用供货价");
 
     return;
   }
 
-  const items: any[] = [];
+  const items: SupplyOrderItemPayload[] = [];
 
   // 校验商品
   for (let index = 0; index < lines.value.length; index += 1) {
@@ -534,11 +307,7 @@ async function submitOrder() {
     const price = selectedLinePrice(line);
 
     if (!price) {
-      Taro.showToast({
-        title: `请选择商品 ${index + 1} 的供货价`,
-
-        icon: "none",
-      });
+      toast(`请选择商品 ${index + 1} 的供货价`);
 
       return;
     }
@@ -546,11 +315,7 @@ async function submitOrder() {
     const quantity = Number(line.quantity || 0);
 
     if (!(quantity > 0)) {
-      Taro.showToast({
-        title: `请填写商品 ${index + 1} 的数量`,
-
-        icon: "none",
-      });
+      toast(`请填写商品 ${index + 1} 的数量`);
 
       return;
     }
@@ -569,11 +334,7 @@ async function submitOrder() {
   }
 
   if (!items.length) {
-    Taro.showToast({
-      title: "请至少添加一个商品",
-
-      icon: "none",
-    });
+    toast("请至少添加一个商品");
 
     return;
   }
@@ -595,10 +356,7 @@ async function submitOrder() {
       items,
     });
 
-    Taro.showToast({
-      title: "已提交",
-      icon: "success",
-    });
+    toastSuccess("已提交");
 
     setTimeout(() => {
       Taro.navigateBack().catch(() =>
@@ -607,12 +365,8 @@ async function submitOrder() {
         }),
       );
     }, 400);
-  } catch (error: any) {
-    Taro.showToast({
-      title: error?.message || "保存失败",
-
-      icon: "none",
-    });
+  } catch (error) {
+    toastError(error, "保存失败");
   } finally {
     saving.value = false;
   }
