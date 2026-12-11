@@ -3,6 +3,7 @@ export default {
     'pages/home/index',
     'pages/home/more',
     'pages/login/index',
+    'pages/wechat-bind/index',
     'pages/login/user-agreement',
     'pages/login/privacy-policy',
     'pages/inventory/index',

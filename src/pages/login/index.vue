@@ -51,13 +51,18 @@
         <view class="loginDividerLine" />
       </view>
 
-      <button class="wechatLoginBtn" open-type="getPhoneNumber" :disabled="loading || !agreedTerms"
+      <button v-if="needPhoneBind" class="wechatLoginBtn" open-type="getPhoneNumber" :disabled="loading"
         @getphonenumber="onWechatPhoneLogin">
         <view class="wechatLoginIcon">微</view>
-        <text>{{ loading ? '登录中...' : '微信手机号快捷登录' }}</text>
+        <text>{{ loading ? '登录中...' : '授权手机号完成绑定' }}</text>
+      </button>
+      <button v-else :class="['wechatLoginBtn', !agreedTerms ? 'wechatLoginBtn--pending' : '']" :disabled="loading"
+        @tap="onWechatLogin">
+        <view class="wechatLoginIcon">微</view>
+        <text>{{ loading ? '登录中...' : '微信登录' }}</text>
       </button>
       <view :class="['wechatLoginHint', !agreedTerms ? 'wechatLoginHint--notice' : '']">
-        {{ agreedTerms ? '首次登录将用微信绑定手机号匹配已有员工账号' : '请先勾选下方协议后使用快捷登录' }}
+        {{ !agreedTerms ? '请先勾选下方协议后使用微信登录' : needPhoneBind ? '该微信尚未绑定员工账号，授权手机号后自动绑定' : '已绑定微信的员工可直接登录' }}
       </view>
 
       <view class="agreeRow">
@@ -125,6 +130,7 @@ const rememberPwd = ref(false)
 
 
 const agreedTerms = ref(false)
+const needPhoneBind = ref(false)
 
 
 /** true 为密文（小眼睛点一下可短暂查看明文） */
@@ -208,6 +214,34 @@ function finishLogin() {
 
 
 
+/** 微信登录：先凭 openid 直接登录，未绑定再切换到手机号授权绑定 */
+async function onWechatLogin() {
+  if (loading.value) return
+  if (!agreedTerms.value) {
+    toast('请先勾选下方协议，再使用微信登录')
+    return
+  }
+  loading.value = true
+  Taro.showLoading({ title: '登录中', mask: true })
+  try {
+    await auth.loginWithWechat()
+    Taro.hideLoading()
+    await finishLogin()
+  } catch (err) {
+    Taro.hideLoading()
+    const message = errorMessage(err, '')
+    if (/未绑定|绑定/.test(message)) {
+      needPhoneBind.value = true
+      toast('该微信尚未绑定，请授权手机号完成绑定')
+    } else {
+      toast(message || '微信登录失败，请重试')
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+
 async function onWechatPhoneLogin(event: GetPhoneNumberEvent) {
   if (loading.value) return
   if (!agreedTerms.value) {
@@ -221,7 +255,7 @@ async function onWechatPhoneLogin(event: GetPhoneNumberEvent) {
     toast(
       denied
         ? '已取消手机号授权，可使用账号密码登录'
-        : '手机号授权失败，请重试或使用账号密码登录'
+        : `手机号授权失败：${detail?.errMsg || '未知错误'}`
     )
     return
   }
