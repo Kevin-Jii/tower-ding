@@ -1,77 +1,65 @@
 <template>
 <view class="page login">
-    <view class="erpBackdrop">
-      <view class="dashPanel dashPanel--top">
-        <view class="dashPanelTitle" />
-        <view class="dashRow">
-          <view class="dashBar dashBar--blue" />
-          <view class="dashBar dashBar--green" />
-          <view class="dashBar" />
-        </view>
-      </view>
-      <view class="dashPanel dashPanel--side">
-        <view class="dashMetric" />
-        <view class="dashMetric dashMetric--wide" />
-      </view>
-    </view>
+    <image class="loginBg" src="../../assets/login-bg.png" mode="aspectFill" />
     <view class="loginBody">
       <view class="container loginContainer">
+        <view class="loginBrand">
+          <image class="brandHeroLogo" src="../../assets/logo.png" mode="aspectFit" />
+          <view>
+            <view class="headline">Tower ERP</view>
+            <view class="subtitle">门店经营管理系统</view>
+          </view>
+        </view>
+
         <view class="card form">
-          <view class="loginBrand">
-            <image class="brandHeroLogo" src="../../assets/tabbar/home-active.png" mode="aspectFit" />
-            <view>
-              <view class="headline">Tower ERP</view>
-              <view class="subtitle">门店经营管理系统</view>
-            </view>
-          </view>
+          <view class="formTitle">欢迎登录</view>
+          <view class="formSub">使用员工账号密码登录</view>
 
-          <button class="wechatLoginBtn" open-type="getPhoneNumber" :disabled="loading || !agreedTerms"
-            @getphonenumber="onWechatPhoneLogin">
-            <view class="wechatLoginIcon">微</view>
-            <text>{{ loading ? '登录中...' : '微信手机号快捷登录' }}</text>
-          </button>
-          <view :class="['wechatLoginHint', !agreedTerms ? 'wechatLoginHint--notice' : '']">
-            {{ agreedTerms ? '首次登录将用微信绑定手机号匹配已有员工账号' : '请先勾选下方协议后使用快捷登录' }}
-          </view>
+          <view class="label">手机号</view>
+          <input class="input" type="number" maxlength="11" placeholder="请输入手机号" placeholder-class="inputPlaceholder" :value="phone" @input="onPhoneInput" />
 
-          <view class="passwordLoginToggle" @tap="showPasswordLogin = !showPasswordLogin">
-            <view class="loginDividerLine" />
-            <text>{{ showPasswordLogin ? '收起账号密码登录' : '使用账号密码登录' }}</text>
-            <view class="loginDividerLine" />
-          </view>
-
-          <view v-if="showPasswordLogin" class="passwordLoginPanel">
-            <view class="label">手机号</view>
-            <input class="input" type="number" maxlength="11" placeholder="请输入手机号" :value="phone" @input="onPhoneInput" />
-
-            <view class="label">密码</view>
-            <view class="pwdWrap">
-              <input class="input pwdInput" :password="maskPassword" placeholder="请输入登录密码" :value="password"
-                @input="onPwdInput" />
-              <view class="pwdEye" @tap.stop="maskPassword = !maskPassword">
-                <view class="eyeDraw">
-                  <view class="eyeDrawOutline" />
-                  <view class="eyeDrawPupil" />
-                  <view v-if="!maskPassword" class="eyeDrawSlash" />
-                </view>
+          <view class="label">密码</view>
+          <view class="pwdWrap">
+            <input class="input pwdInput" :password="maskPassword" placeholder="请输入登录密码" placeholder-class="inputPlaceholder" :value="password"
+              @input="onPwdInput" />
+            <view class="pwdEye" @tap.stop="maskPassword = !maskPassword">
+              <view class="eyeDraw">
+                <view class="eyeDrawOutline" />
+                <view class="eyeDrawPupil" />
+                <view v-if="!maskPassword" class="eyeDrawSlash" />
               </view>
             </view>
-
-            <view class="rememberRow" @tap="rememberPwd = !rememberPwd">
-              <view :class="['rememberCheck', rememberPwd ? 'rememberCheck--on' : '']">
-                <text v-if="rememberPwd">✓</text>
-              </view>
-              <view class="rememberText">记住密码</view>
-            </view>
-
-            <view :class="['btn', 'full', 'loginBtn', loading ? 'loginBtn--loading' : '']" @tap="onSubmit">{{ loading ?
-              '登录中...' : '账号密码登录' }}</view>
           </view>
+
+          <view class="rememberRow" @tap="rememberPwd = !rememberPwd">
+            <view :class="['rememberCheck', rememberPwd ? 'rememberCheck--on' : '']">
+              <text v-if="rememberPwd">✓</text>
+            </view>
+            <view class="rememberText">记住密码</view>
+          </view>
+
+          <view :class="['btn', 'full', 'loginBtn', loading ? 'loginBtn--loading' : '']" @tap="onSubmit">{{ loading ?
+            '登录中...' : '登录' }}</view>
         </view>
       </view>
     </view>
 
     <view class="loginFooter">
+      <view class="otherDivider">
+        <view class="loginDividerLine" />
+        <text>其他登录方式</text>
+        <view class="loginDividerLine" />
+      </view>
+
+      <button class="wechatLoginBtn" open-type="getPhoneNumber" :disabled="loading || !agreedTerms"
+        @getphonenumber="onWechatPhoneLogin">
+        <view class="wechatLoginIcon">微</view>
+        <text>{{ loading ? '登录中...' : '微信手机号快捷登录' }}</text>
+      </button>
+      <view :class="['wechatLoginHint', !agreedTerms ? 'wechatLoginHint--notice' : '']">
+        {{ agreedTerms ? '首次登录将用微信绑定手机号匹配已有员工账号' : '请先勾选下方协议后使用快捷登录' }}
+      </view>
+
       <view class="agreeRow">
         <view class="agreeCheckWrap" @tap.stop="agreedTerms = !agreedTerms">
           <view :class="['rememberCheck', agreedTerms ? 'rememberCheck--on' : '']">
@@ -131,9 +119,6 @@ const password = ref('')
 
 
 const loading = ref(false)
-
-
-const showPasswordLogin = ref(false)
 
 
 const rememberPwd = ref(false)

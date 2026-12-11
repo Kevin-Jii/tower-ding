@@ -9,7 +9,7 @@ export type UnpaidGroup = MemberUnsettledAccountGroup & {
   account_id?: number
 }
 
-function normalizeGroups(value: unknown): UnpaidGroup[] {
+export function normalizeGroups(value: unknown): UnpaidGroup[] {
   if (!Array.isArray(value)) return []
 
   return value
@@ -28,7 +28,7 @@ function normalizeGroups(value: unknown): UnpaidGroup[] {
     }))
 }
 
-function normalizeB2BGroups(orders: B2BSupplyOrder[]): UnpaidGroup[] {
+export function normalizeB2BGroups(orders: B2BSupplyOrder[]): UnpaidGroup[] {
   const groups = new Map<number, UnpaidGroup>()
   orders
     .filter((order) => Number(order.payment_status) !== 3)
@@ -80,7 +80,7 @@ function normalizeB2BGroups(orders: B2BSupplyOrder[]): UnpaidGroup[] {
   return Array.from(groups.values())
 }
 
-function normalizeOtherGroups(accounts: StoreAccount[]): UnpaidGroup[] {
+export function normalizeOtherGroups(accounts: StoreAccount[]): UnpaidGroup[] {
   const groups = new Map<string, UnpaidGroup>()
   accounts
     .filter((account) => {
@@ -112,10 +112,10 @@ function normalizeOtherGroups(accounts: StoreAccount[]): UnpaidGroup[] {
   return Array.from(groups.values())
 }
 
-function isB2BAccount(account: StoreAccount) {
+export function isB2BAccount(account: StoreAccount) {
   return account.source_type === 'b2b_supply_order'
 }
 
-function isReadOnlyAccount(account: StoreAccount) {
+export function isReadOnlyAccount(account: StoreAccount) {
   return account.is_read_only === true || account.source_type === 'b2b_supply_order'
 }
