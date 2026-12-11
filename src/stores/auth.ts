@@ -68,6 +68,16 @@ export const useAuthStore = defineStore('auth', {
       })
       this.persistLogin(data)
     },
+    async loginWithWechatPhone(phoneCode: string) {
+      const loginCode = await this.getWechatCode()
+      if (!loginCode) throw new Error('微信登录凭证获取失败，请重试')
+      const data = await request<LoginResponse>('/auth/wechat-phone-login', {
+        method: 'POST',
+        data: { login_code: loginCode, phone_code: phoneCode },
+        showLoading: false
+      })
+      this.persistLogin(data)
+    },
     async bindWechat() {
       if (!this.token) throw new Error('请先登录')
       const code = await this.getWechatCode()

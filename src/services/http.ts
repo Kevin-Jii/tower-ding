@@ -60,7 +60,7 @@ function isAuthExpiredResponse(statusCode: number, body?: ApiResponse<unknown>) 
 }
 
 function isAuthPublicPath(path: string) {
-  return ['/auth/login', '/auth/refresh', '/auth/wechat-login'].includes(path)
+  return ['/auth/login', '/auth/refresh', '/auth/wechat-login', '/auth/wechat-phone-login'].includes(path)
 }
 
 function redirectToLogin() {
@@ -91,7 +91,7 @@ export async function request<T>(
   const url = `${getBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`
   const { authToken, header, showLoading = true, method, data, ...rest } = options
   const storedAuth = readAuthStorage()
-  const effectiveToken = authToken || String(storedAuth.token || '')
+  const effectiveToken = authToken || (isAuthPublicPath(path) ? '' : String(storedAuth.token || ''))
   const requestMethod = method || 'GET'
   const requestData = requestMethod === 'GET' ? cleanQueryData(data) : data
   if (showLoading) showGlobalLoading()
