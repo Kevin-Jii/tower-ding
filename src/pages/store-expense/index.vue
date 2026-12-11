@@ -90,6 +90,8 @@ import {
 
 
 import { useAuthStore } from '../../stores/auth'
+import { toastSuccess, toastError, toast } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
 
 
 import { formatMoney, formatDate, moneyInputValue } from '../../shared/format'
@@ -175,14 +177,14 @@ function categoryLabel(code?: string) {
 
 
 
-function onCategoryChange(e: any) {
+function onCategoryChange(e: ValueChangeEvent<number>) {
   const idx = Number(e?.detail?.value || 0)
   form.category_code = categoryOptions.value[idx]?.value || ''
 }
 
 
 
-function onFilterChange(e: any) {
+function onFilterChange(e: ValueChangeEvent<number>) {
   const idx = Number(e?.detail?.value || 0)
   categoryFilter.value = filterOptions.value[idx]?.value || ''
   void refreshListAndStats()
@@ -190,13 +192,13 @@ function onFilterChange(e: any) {
 
 
 
-function onAmountInput(e: any) {
+function onAmountInput(e: ValueChangeEvent) {
   amountText.value = moneyInputValue(e)
 }
 
 
 
-function onRemarkInput(e: any) {
+function onRemarkInput(e: ValueChangeEvent) {
   form.remark = String(e?.detail?.value || '')
 }
 
@@ -206,9 +208,9 @@ async function loadCategories() {
   if (!auth.token) return
   try {
     categories.value = await listDictDataByTypeCode(auth.token, EXPENSE_CATEGORY_CODE)
-  } catch (err: any) {
+  } catch (err) {
     categories.value = []
-    Taro.showToast({ title: err?.message || '加载支出分类失败', icon: 'none' })
+    toastError(err, '加载支出分类失败')
   }
 }
 
@@ -228,10 +230,10 @@ async function refreshListAndStats() {
     ])
     expenses.value = rows
     stats.value = stat
-  } catch (err: any) {
+  } catch (err) {
     expenses.value = []
     stats.value = null
-    Taro.showToast({ title: err?.message || '加载支出失败', icon: 'none' })
+    toastError(err, '加载支出失败')
   } finally {
     loading.value = false
   }
@@ -257,11 +259,11 @@ async function submit() {
   if (!auth.token || saving.value) return
   const amount = Number(amountText.value || 0)
   if (!form.category_code) {
-    Taro.showToast({ title: '请选择支出分类', icon: 'none' })
+    toast('请选择支出分类')
     return
   }
   if (!(amount > 0)) {
-    Taro.showToast({ title: '请输入支出金额', icon: 'none' })
+    toast('请输入支出金额')
     return
   }
   saving.value = true
@@ -272,11 +274,11 @@ async function submit() {
       amount,
       remark: form.remark.trim() || undefined
     })
-    Taro.showToast({ title: '已保存', icon: 'success' })
+    toastSuccess('已保存')
     resetForm()
     await refreshListAndStats()
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '保存失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '保存失败')
   } finally {
     saving.value = false
   }

@@ -150,6 +150,8 @@ import HalfScreenDialog from '../../components/HalfScreenDialog.vue'
 import { createMember, getMemberPage, getMemberStats, type Member, type MemberStats, type MemberTag } from '../../services/api'
 import { formatMoney, formatDate } from '../../shared/format'
 import { useAuthStore } from '../../stores/auth'
+import { toastSuccess, toastError, toast } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
 
 type ActivityFilter = 'all' | 'active' | 'inactive'
 type SortMode = 'default' | 'balance' | 'points'
@@ -211,15 +213,15 @@ const tagOptions = computed(() => {
 })
 const tagFilterLabel = computed(() => tagOptions.value.find((tag) => tag.key === tagFilter.value)?.name || '全部标签')
 
-function onKeywordInput(event: any) {
+function onKeywordInput(event: ValueChangeEvent) {
   keyword.value = String(event?.detail?.value || '')
 }
 
-function onNameInput(event: any) {
+function onNameInput(event: ValueChangeEvent) {
   form.name = String(event?.detail?.value || '')
 }
 
-function onPhoneInput(event: any) {
+function onPhoneInput(event: ValueChangeEvent) {
   form.phone = String(event?.detail?.value || '')
 }
 
@@ -322,8 +324,8 @@ async function refresh() {
     members.value = pageData.list
     total.value = pageData.total
     stats.value = statsData
-  } catch (error: any) {
-    Taro.showToast({ title: error?.message || '加载失败', icon: 'none' })
+  } catch (error) {
+    toastError(error, '加载失败')
   } finally {
     loading.value = false
   }
@@ -332,7 +334,7 @@ async function refresh() {
 async function submitMember() {
   if (!auth.token || saving.value) return
   if (!form.phone.trim()) {
-    Taro.showToast({ title: '请填写手机号', icon: 'none' })
+    toast('请填写手机号')
     return
   }
   saving.value = true
@@ -342,13 +344,13 @@ async function submitMember() {
       name: form.name.trim(),
       phone: form.phone.trim()
     })
-    Taro.showToast({ title: '会员已新增', icon: 'success' })
+    toastSuccess('会员已新增')
     form.name = ''
     form.phone = ''
     createOpen.value = false
     await refresh()
-  } catch (error: any) {
-    Taro.showToast({ title: error?.message || '保存失败', icon: 'none' })
+  } catch (error) {
+    toastError(error, '保存失败')
   } finally {
     saving.value = false
   }

@@ -73,6 +73,7 @@ import { useAuthStore } from '../../stores/auth'
 
 
 import { formatDateSecond as formatDate, formatQuantityFixed as formatQty } from '../../shared/format'
+import { toastError } from '../../shared/feedback'
 
 
 const auth = useAuthStore()
@@ -97,8 +98,8 @@ async function refresh() {
   if (!auth.token || !id) return
   try {
     detail.value = await getInventoryOrder(auth.token, id)
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '加载失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '加载失败')
   }
 }
 

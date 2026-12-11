@@ -42,8 +42,8 @@
 </template>
 
 <script setup lang="ts">
-import { type PropType } from 'vue'
 import type { DictOption } from '../../../../services/api'
+import type { ValueChangeEvent } from '../../../../shared/ui'
 import type { DraftUnit } from '../types'
 
 defineOptions({ name: 'UnitConfigBlock' })
@@ -65,39 +65,30 @@ function useUnitConfigBlock(props: UnitConfigBlockProps) {
     return Number.isFinite(amount) ? String(amount) : '0'
   }
 
-  function onSelect(e: any) {
+  function onSelect(e: ValueChangeEvent<number>) {
     props.onSelectUnit(Number(e?.detail?.value || 0))
   }
 
-  function onFactorInput(e: any) {
+  function onFactorInput(e: ValueChangeEvent) {
     props.onNumberChange('factor_to_base', String(e?.detail?.value || ''))
   }
 
-  function onCostInput(e: any) {
+  function onCostInput(e: ValueChangeEvent) {
     props.onNumberChange('cost_price', String(e?.detail?.value || ''))
   }
 
-  function onSaleInput(e: any) {
+  function onSaleInput(e: ValueChangeEvent) {
     props.onNumberChange('sale_price', String(e?.detail?.value || ''))
   }
 
-  function onPrecisionInput(e: any) {
+  function onPrecisionInput(e: ValueChangeEvent) {
     props.onPrecisionChange(String(e?.detail?.value || ''))
   }
 
   return { numStr, onSelect, onFactorInput, onCostInput, onSaleInput, onPrecisionInput }
 }
 
-const props = defineProps({
-    title: { type: String, required: true },
-    isBase: { type: Boolean, required: true },
-    unit: { type: Object as PropType<DraftUnit>, required: true },
-    unitOptions: { type: Array as PropType<DictOption[]>, required: true },
-    unitIndex: { type: Number, required: true },
-    onSelectUnit: { type: Function as PropType<UnitConfigBlockProps['onSelectUnit']>, required: true },
-    onNumberChange: { type: Function as PropType<UnitConfigBlockProps['onNumberChange']>, required: true },
-    onPrecisionChange: { type: Function as PropType<UnitConfigBlockProps['onPrecisionChange']>, required: true }
-  })
+const props = defineProps<UnitConfigBlockProps>()
 
-const { numStr, onSelect, onFactorInput, onCostInput, onSaleInput, onPrecisionInput } = useUnitConfigBlock(props as UnitConfigBlockProps)
+const { numStr, onSelect, onFactorInput, onCostInput, onSaleInput, onPrecisionInput } = useUnitConfigBlock(props)
 </script>

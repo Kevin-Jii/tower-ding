@@ -151,6 +151,8 @@ import {
   type StoreAccount
 } from '../../services/api'
 import { formatDateTime, formatMoney, pad2 as pad } from '../../shared/format'
+import { toast, toastError } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
 import { useAuthStore } from '../../stores/auth'
 
 type Preset = 'all' | '7d' | 'month'
@@ -195,7 +197,7 @@ const member = ref<Member>({
   phone: readRouteParam(router.params?.phone)
 })
 const list = ref<StoreAccount[]>([])
-const stats = ref<Record<string, any>>({})
+const stats = ref<Awaited<ReturnType<typeof getStoreAccountStats>>>({})
 const loading = ref(false)
 const loadingMore = ref(false)
 const page = ref(1)
@@ -267,29 +269,29 @@ function setPreset(value: Preset, immediate = true) {
   if (immediate) void refresh(true)
 }
 
-function onStartDateChange(event: any) {
+function onStartDateChange(event: ValueChangeEvent) {
   const value = String(event?.detail?.value || '').trim()
   if (!value) return
   if (endDate.value && value > endDate.value) {
-    Taro.showToast({ title: '开始日期不能晚于结束日期', icon: 'none' })
+    toast('开始日期不能晚于结束日期')
     return
   }
   preset.value = 'all'
   startDate.value = value
 }
 
-function onEndDateChange(event: any) {
+function onEndDateChange(event: ValueChangeEvent) {
   const value = String(event?.detail?.value || '').trim()
   if (!value) return
   if (startDate.value && value < startDate.value) {
-    Taro.showToast({ title: '结束日期不能早于开始日期', icon: 'none' })
+    toast('结束日期不能早于开始日期')
     return
   }
   preset.value = 'all'
   endDate.value = value
 }
 
-function onPaymentChange(event: any) {
+function onPaymentChange(event: ValueChangeEvent<number>) {
   paymentFilter.value = Number(event?.detail?.value || 0) as PaymentFilter
 }
 
@@ -350,8 +352,8 @@ async function refresh(reset = true) {
     stats.value = accountStats
     hasMore.value = accounts.length >= pageSize
     if (hasMore.value) page.value += 1
-  } catch (error: any) {
-    Taro.showToast({ title: error?.message || '加载失败', icon: 'none' })
+  } catch (error) {
+    toastError(error, '加载失败')
   } finally {
     loading.value = false
     loadingMore.value = false

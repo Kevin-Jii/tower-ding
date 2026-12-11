@@ -91,14 +91,17 @@ import {
   createStoreReturn,
   listStoreReturnProducts,
   uploadStoreReturnPhoto,
+  type StoreReturnItem,
   type StoreReturnProduct
 } from '../../services/api'
 
 
 import { useAuthStore } from '../../stores/auth'
+import { toastSuccess, toastError, toast, errorMessage } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
 
 
-import { formatMoney, moneyInputValue, pad2 as pad } from '../../shared/format'
+import { formatDateValue, formatMoney, moneyInputValue } from '../../shared/format'
 
 
 type ReturnLine = {
@@ -142,11 +145,10 @@ const photos = ref<ReturnPhoto[]>([])
 const saving = ref(false)
 
 function todayStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return formatDateValue(new Date())
 }
 
-function onDateChange(e: any) {
+function onDateChange(e: ValueChangeEvent) {
   returnDate.value = String(e?.detail?.value || returnDate.value)
 }
 
@@ -187,7 +189,7 @@ function findLine(productID: number) {
 
 
 
-function onQtyInput(productID: number, e: any) {
+function onQtyInput(productID: number, e: ValueChangeEvent) {
   const line = findLine(productID)
   if (!line) return
   line.quantity = moneyInputValue(e)
@@ -195,7 +197,7 @@ function onQtyInput(productID: number, e: any) {
 
 
 
-function onDepositInput(productID: number, e: any) {
+function onDepositInput(productID: number, e: ValueChangeEvent) {
   const line = findLine(productID)
   if (!line) return
   line.deposit = moneyInputValue(e)
@@ -203,13 +205,13 @@ function onDepositInput(productID: number, e: any) {
 
 
 
-function onLogisticsInput(e: any) {
+function onLogisticsInput(e: ValueChangeEvent) {
   logisticsFee.value = moneyInputValue(e)
 }
 
 
 
-function onRemarkInput(e: any) {
+function onRemarkInput(e: ValueChangeEvent) {
   remark.value = String(e?.detail?.value || '')
 }
 
@@ -240,11 +242,12 @@ async function choosePhotos() {
     })
     photos.value.push(...validPhotos)
     if (hasOversizedPhoto) {
-      Taro.showToast({ title: '单张图片不能超过20MB', icon: 'none' })
+      toast('单张图片不能超过20MB')
     }
-  } catch (err: any) {
-    if (!String(err?.errMsg || err?.message || '').includes('cancel')) {
-      Taro.showToast({ title: '选择图片失败', icon: 'none' })
+  } catch (err) {
+    const errText = (err as { errMsg?: string })?.errMsg || errorMessage(err, '')
+    if (!errText.includes('cancel')) {
+      toast('选择图片失败')
     }
   }
 }
@@ -281,9 +284,9 @@ async function uploadPhotos() {
       photo.uploadedUrl = gallery.url
       photo.status = 'uploaded'
       urls.push(gallery.url)
-    } catch (err: any) {
+    } catch (err) {
       photo.status = 'failed'
-      throw new Error(`第${index + 1}张图片上传失败：${err?.message || '请重试'}`)
+      throw new Error(`第${index + 1}张图片上传失败：${errorMessage(err, '请重试')}`)
     }
   }
   return urls
@@ -300,8 +303,8 @@ async function loadProducts() {
       page: 1,
       page_size: 500
     })
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '加载商品失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '加载商品失败')
   }
 }
 
@@ -309,12 +312,12 @@ async function loadProducts() {
 
 async function submitReturn() {
   if (!auth.token || saving.value) return
-  const items: any[] = []
+  const items: StoreReturnItem[] = []
   for (const line of lines.value) {
     const qty = Number(line.quantity || 0)
     const dep = Number(line.deposit || 0)
     if (!(line.product_id > 0) || !(qty > 0)) {
-      Taro.showToast({ title: '请完善返厂商品和数量', icon: 'none' })
+      toast('请完善返厂商品和数量')
       return
     }
     items.push({
@@ -326,7 +329,7 @@ async function submitReturn() {
     })
   }
   if (!items.length) {
-    Taro.showToast({ title: '请至少选择一个返厂商品', icon: 'none' })
+    toast('请至少选择一个返厂商品')
     return
   }
   saving.value = true
@@ -340,12 +343,12 @@ async function submitReturn() {
       remark: remark.value.trim(),
       items
     })
-    Taro.showToast({ title: '已保存', icon: 'success' })
+    toastSuccess('已保存')
     setTimeout(() => {
       Taro.navigateBack()
     }, 350)
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '保存失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '保存失败')
   } finally {
     saving.value = false
   }

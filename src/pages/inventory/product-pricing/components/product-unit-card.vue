@@ -64,11 +64,11 @@
 </template>
 
 <script setup lang="ts">
-import { type PropType } from 'vue'
 import type { DictOption, SupplierProduct } from '../../../../services/api'
 import type { ProductDraft } from '../types'
 import UnitConfigBlock from './unit-config-block.vue'
 import { formatMoney as money } from '../../../../shared/format'
+import type { ValueChangeEvent } from '../../../../shared/ui'
 
 defineOptions({ name: 'ProductUnitCard' })
 
@@ -91,30 +91,14 @@ type ProductUnitCardProps = {
 }
 
 function useProductUnitCard(props: ProductUnitCardProps) {
-  function onSwitchChange(e: any) {
+  function onSwitchChange(e: ValueChangeEvent<boolean>) {
     props.onToggleBig(Boolean(e?.detail?.value))
   }
 
   return { onSwitchChange, money }
 }
 
-const props = defineProps({
-    row: { type: Object as PropType<SupplierProduct>, required: true },
-    draft: { type: Object as PropType<ProductDraft>, required: true },
-    unitOptions: { type: Array as PropType<DictOption[]>, required: true },
-    bigOptions: { type: Array as PropType<DictOption[]>, required: true },
-    baseIndex: { type: Number, required: true },
-    bigIndex: { type: Number, required: true },
-    saving: { type: Boolean, required: true },
-    onToggleBig: { type: Function as PropType<ProductUnitCardProps['onToggleBig']>, required: true },
-    onSelectBase: { type: Function as PropType<ProductUnitCardProps['onSelectBase']>, required: true },
-    onSelectBig: { type: Function as PropType<ProductUnitCardProps['onSelectBig']>, required: true },
-    onBaseNumber: { type: Function as PropType<ProductUnitCardProps['onBaseNumber']>, required: true },
-    onBigNumber: { type: Function as PropType<ProductUnitCardProps['onBigNumber']>, required: true },
-    onBasePrecision: { type: Function as PropType<ProductUnitCardProps['onBasePrecision']>, required: true },
-    onBigPrecision: { type: Function as PropType<ProductUnitCardProps['onBigPrecision']>, required: true },
-    onSave: { type: Function as PropType<ProductUnitCardProps['onSave']>, required: true }
-  })
+const props = defineProps<ProductUnitCardProps>()
 
-const { onSwitchChange } = useProductUnitCard(props as ProductUnitCardProps)
+const { onSwitchChange } = useProductUnitCard(props)
 </script>

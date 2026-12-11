@@ -52,6 +52,7 @@ import { useAuthStore } from '../../stores/auth'
 
 
 import { formatMoney, formatDate } from '../../shared/format'
+import { toastError } from '../../shared/feedback'
 
 const auth = useAuthStore()
 
@@ -70,8 +71,8 @@ async function refresh() {
     ])
     returns.value = rs
     stats.value = st
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '加载失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '加载失败')
   }
 }
 

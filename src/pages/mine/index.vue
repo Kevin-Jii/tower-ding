@@ -111,6 +111,7 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
+import { toast, toastSuccess, toastError, errorMessage } from '../../shared/feedback'
 
 
 import { computed, ref } from 'vue'
@@ -273,8 +274,8 @@ async function onSelectRememberedAccount(account: RememberedLogin) {
     rememberLogin(account.phone, account.password)
     accountSheetOpen.value = false
     Taro.reLaunch({ url: '/pages/home/index' })
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '切换账号失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '切换账号失败')
   } finally {
     Taro.hideLoading()
     switchingAccount.value = false
@@ -290,10 +291,10 @@ async function onBindWechat() {
   try {
     await auth.bindWechat()
     Taro.hideLoading()
-    Taro.showToast({ title: '绑定成功', icon: 'success' })
-  } catch (err: any) {
+    toastSuccess('绑定成功')
+  } catch (err) {
     Taro.hideLoading()
-    Taro.showToast({ title: err?.message || '绑定失败', icon: 'none' })
+    toastError(err, '绑定失败')
   } finally {
     bindingWechat.value = false
   }
@@ -304,7 +305,7 @@ async function onBindWechat() {
 async function onSubscribeTurnover() {
   if (subscribingTurnover.value) return
   if (!wechatBound.value) {
-    Taro.showToast({ title: '请先绑定微信', icon: 'none' })
+    toast('请先绑定微信')
     return
   }
   subscribingTurnover.value = true
@@ -317,7 +318,7 @@ async function onSubscribeTurnover() {
 
     if (status === 'accept' || status === 'acceptWithAudio') {
       updateTurnoverSubscriptionStatus(true)
-      Taro.showToast({ title: '本次订阅成功', icon: 'success' })
+      toastSuccess('本次订阅成功')
     } else if (status === 'ban') {
       updateTurnoverSubscriptionStatus(false)
       const modal = await Taro.showModal({
@@ -331,10 +332,10 @@ async function onSubscribeTurnover() {
       }
     } else {
       updateTurnoverSubscriptionStatus(false)
-      Taro.showToast({ title: '未允许订阅', icon: 'none' })
+      toast('未允许订阅')
     }
-  } catch (err: any) {
-    Taro.showToast({ title: err?.errMsg || err?.message || '订阅失败', icon: 'none' })
+  } catch (err) {
+    toast((err as { errMsg?: string })?.errMsg || errorMessage(err, '订阅失败'))
   } finally {
     subscribingTurnover.value = false
   }
@@ -355,12 +356,12 @@ async function onCancelTurnoverSubscription() {
     const setting = await Taro.openSetting({ withSubscriptions: true })
     const subscribed = syncTurnoverSubscriptionSetting(setting.subscriptionsSetting)
     if (subscribed === false) {
-      Taro.showToast({ title: '已取消订阅', icon: 'success' })
+      toastSuccess('已取消订阅')
     } else if (subscribed === true) {
-      Taro.showToast({ title: '订阅仍已开启', icon: 'none' })
+      toast('订阅仍已开启')
     }
-  } catch (err: any) {
-    Taro.showToast({ title: err?.errMsg || err?.message || '打开设置失败', icon: 'none' })
+  } catch (err) {
+    toast((err as { errMsg?: string })?.errMsg || errorMessage(err, '打开设置失败'))
   } finally {
     subscribingTurnover.value = false
   }
@@ -380,8 +381,8 @@ async function refreshProfile() {
     ])
     administrativeUnitDict.value = dictRows
     await refreshTurnoverSubscriptionStatus()
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '资料刷新失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '资料刷新失败')
   } finally {
     Taro.stopPullDownRefresh()
   }

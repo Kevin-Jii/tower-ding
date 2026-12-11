@@ -67,6 +67,8 @@ import {
 
 
 import { useAuthStore } from '../../stores/auth'
+import { toastSuccess, toastError, toast } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
 
 
 const auth = useAuthStore()
@@ -98,7 +100,7 @@ function isBound(id: number) {
 
 
 
-function onKw(e: any) {
+function onKw(e: ValueChangeEvent) {
   keyword.value = String(e?.detail?.value || '')
 }
 
@@ -110,8 +112,8 @@ async function loadBound() {
     bound.value = await listStoreBoundSuppliers(auth.token, {
       store_id: auth.storeId || undefined
     })
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '加载绑定失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '加载绑定失败')
   }
 }
 
@@ -127,8 +129,8 @@ async function searchCatalog() {
       page: 1,
       page_size: 50
     })
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '搜索失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '搜索失败')
     catalog.value = []
   } finally {
     searching.value = false
@@ -140,7 +142,7 @@ async function searchCatalog() {
 function storeIdOrAbort(): number | null {
   const sid = auth.storeId
   if (!sid) {
-    Taro.showToast({ title: '缺少门店信息，请重新登录', icon: 'none' })
+    toast('缺少门店信息，请重新登录')
     return null
   }
   return sid
@@ -153,10 +155,10 @@ async function doBind(supplierId: number) {
   if (!sid || !auth.token) return
   try {
     await bindStoreSuppliers(auth.token, { store_id: sid, supplier_ids: [supplierId] })
-    Taro.showToast({ title: '已绑定', icon: 'success' })
+    toastSuccess('已绑定')
     await loadBound()
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '绑定失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '绑定失败')
   }
 }
 
@@ -174,10 +176,10 @@ function confirmUnbind(b: StoreSupplierBinding) {
       if (!sid || !auth.token) return
       try {
         await unbindStoreSuppliers(auth.token, { store_id: sid, supplier_ids: [supplierId] })
-        Taro.showToast({ title: '已解绑', icon: 'success' })
+        toastSuccess('已解绑')
         await loadBound()
-      } catch (err: any) {
-        Taro.showToast({ title: err?.message || '解绑失败', icon: 'none' })
+      } catch (err) {
+        toastError(err, '解绑失败')
       }
     }
   })

@@ -162,10 +162,6 @@ import {
   getStoreAccountStats,
   listB2BSupplyOrders,
   listStoreAccounts,
-  updateB2BSupplyOrderPaymentStatus,
-  updateStoreAccount,
-  type B2BSupplyOrder,
-  type MemberUnsettledAccountGroup,
   type StoreAccount
 } from '../../services/api'
 
@@ -175,15 +171,19 @@ import LucideIcon from '../../components/LucideIcon.vue'
 
 import { formatDateTime, formatMoney } from '../../shared/format'
 import { memberLabel } from '../../shared/member'
+import { toastError } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
+import { accountAmount } from './bill-format'
+import {
+  isB2BAccount,
+  normalizeB2BGroups,
+  normalizeGroups,
+  normalizeOtherGroups,
+  type UnpaidGroup
+} from './unpaid-groups'
+import { useUnpaidConfirm } from './use-unpaid-confirm'
 
 const auth = useAuthStore()
-type UnpaidGroup = MemberUnsettledAccountGroup & {
-  customer_kind?: 'member' | 'b2b' | 'other'
-  customer_id?: number
-  order_no?: string
-  account_id?: number
-}
-
 const memberList = ref<UnpaidGroup[]>([])
 const b2bList = ref<UnpaidGroup[]>([])
 const otherList = ref<UnpaidGroup[]>([])
@@ -193,10 +193,6 @@ const loading = ref(false)
 let refreshSequence = 0
 const expandedMemberIds = ref<number[]>([])
 const stats = ref<Awaited<ReturnType<typeof getStoreAccountStats>>>({})
-const confirmOpen = ref(false)
-const confirming = ref(false)
-const confirmAccounts = ref<StoreAccount[]>([])
-const activeConfirmMemberName = ref('')
 
 const list = computed(() => {
   if (activeTab.value === 'b2b') return b2bList.value
@@ -215,124 +211,6 @@ const accountCount = computed(() => list.value.reduce((sum, member) => {
 const unpaidAmount = computed(() => pageAmount.value)
 const unpaidAccountCount = computed(() => accountCount.value)
 const paidAccountCount = computed(() => stats.value.paid_count ?? 0)
-const confirmAmount = computed(() => confirmAccounts.value.reduce((sum, account) => sum + Number(accountAmount(account) || 0), 0))
-
-function accountAmount(account?: StoreAccount | null) {
-  if (!account) return 0
-  return account.gross_total_amount ?? account.total_amount ?? account.amount
-}
-
-function normalizeGroups(value: unknown): UnpaidGroup[] {
-  if (!Array.isArray(value)) return []
-
-  return value
-    .filter((member): member is UnpaidGroup => {
-      return Boolean(member && typeof member === 'object' && Number((member as MemberUnsettledAccountGroup).id) > 0)
-    })
-    .map((member) => ({
-      ...member,
-      customer_kind: 'member',
-      id: Number(member.id),
-      unsettled_accounts: Array.isArray(member.unsettled_accounts)
-        ? member.unsettled_accounts.filter((account): account is StoreAccount => {
-          return Boolean(account && typeof account === 'object' && Number((account as StoreAccount).id) > 0)
-        })
-        : []
-    }))
-}
-
-function normalizeB2BGroups(orders: B2BSupplyOrder[]): UnpaidGroup[] {
-  const groups = new Map<number, UnpaidGroup>()
-  orders
-    .filter((order) => Number(order.payment_status) !== 3)
-    .forEach((order) => {
-      const customerId = Number(order.customer_id || 0)
-      if (!customerId) return
-      const existing = groups.get(customerId)
-      const account = {
-        id: Number(order.id),
-        account_no: order.order_no,
-        order_no: order.order_no,
-        store_id: order.store_id,
-        payment_status: 2,
-        channel: 'B2B供货',
-        source_type: 'b2b_supply_order',
-        source_id: Number(order.id),
-        total_amount: Number(order.unpaid_amount ?? order.total_amount ?? 0),
-        item_count: order.items?.length || 0,
-        remark: order.remark,
-        account_date: order.order_date,
-        created_at: order.created_at,
-        items: (order.items || []).map((item) => ({
-          id: Number(item.id || 0),
-          product_id: item.product_id,
-          product_name: item.product_name,
-          quantity: item.quantity,
-          unit: item.unit_name,
-          price: item.supply_price,
-          amount: item.amount,
-          spec: item.unit_name,
-          remark: item.remark
-        }))
-      } as StoreAccount
-      if (existing) {
-        existing.unsettled_accounts = [...(existing.unsettled_accounts || []), account]
-        existing.unsettled_amount = Number(existing.unsettled_amount || 0) + Number(account.total_amount || 0)
-      } else {
-        groups.set(customerId, {
-          id: customerId,
-          customer_id: customerId,
-          customer_kind: 'b2b',
-          name: order.customer_name || `B2B客户 #${customerId}`,
-          phone: order.customer?.phone,
-          unsettled_amount: Number(account.total_amount || 0),
-          unsettled_accounts: [account]
-        })
-      }
-    })
-  return Array.from(groups.values())
-}
-
-function normalizeOtherGroups(accounts: StoreAccount[]): UnpaidGroup[] {
-  const groups = new Map<string, UnpaidGroup>()
-  accounts
-    .filter((account) => {
-      return Number(account.payment_status) === 2 &&
-        !account.is_canceled &&
-        !Number(account.member_id || account.member?.id || 0) &&
-        account.source_type !== 'b2b_supply_order'
-    })
-    .forEach((account) => {
-      const orderNo = String(account.order_no || '').trim()
-      // 同一外部订单号归为一组；没有订单号时每笔记账单独成组。
-      const groupKey = orderNo ? `order:${orderNo}` : `account:${account.id}`
-      const existing = groups.get(groupKey)
-      if (existing) {
-        existing.unsettled_accounts = [...(existing.unsettled_accounts || []), account]
-        existing.unsettled_amount = Number(existing.unsettled_amount || 0) + Number(accountAmount(account) || 0)
-        return
-      }
-      groups.set(groupKey, {
-        id: -Number(account.id),
-        customer_kind: 'other',
-        order_no: orderNo || undefined,
-        account_id: orderNo ? undefined : Number(account.id),
-        name: orderNo ? `订单 ${orderNo}` : (account.account_no || `账单 #${account.id}`),
-        unsettled_amount: Number(accountAmount(account) || 0),
-        unsettled_accounts: [account]
-      })
-    })
-  return Array.from(groups.values())
-}
-
-function isB2BAccount(account: StoreAccount) {
-  return account.source_type === 'b2b_supply_order'
-}
-
-function isReadOnlyAccount(account: StoreAccount) {
-  return account.is_read_only === true || account.source_type === 'b2b_supply_order'
-}
-
 function toggleMember(memberId: number) {
   if (expandedMemberIds.value.includes(memberId)) {
     expandedMemberIds.value = expandedMemberIds.value.filter((id) => id !== memberId)
@@ -378,22 +256,7 @@ function openUnpaidDetail(member: UnpaidGroup) {
   Taro.navigateTo({ url: `/pages/accounting/unpaid-detail?member_id=${member.id}` })
 }
 
-function openConfirm(accounts: StoreAccount[], memberName = '') {
-  const available = accounts.filter((account) => (isB2BAccount(account) || !isReadOnlyAccount(account)) && !account.is_canceled)
-  if (!available.length) {
-    Taro.showToast({ title: '当前账单不可标记为已支付', icon: 'none' })
-    return
-  }
-  confirmAccounts.value = available
-  activeConfirmMemberName.value = memberName
-  confirmOpen.value = true
-}
-
-function closeConfirm() {
-  if (!confirming.value) confirmOpen.value = false
-}
-
-function onKeywordInput(event: any) {
+function onKeywordInput(event: ValueChangeEvent) {
   memberKeyword.value = String(event?.detail?.value || '')
 }
 
@@ -483,41 +346,28 @@ async function refresh() {
   loading.value = true
   try {
     await loadAccounts(requestedTab)
-  } catch (err: any) {
+  } catch (err) {
     if (sequence !== refreshSequence || requestedTab !== activeTab.value) return
     if (requestedTab === 'member') memberList.value = []
     if (requestedTab === 'b2b') b2bList.value = []
     if (requestedTab === 'other') otherList.value = []
     const tabLabel = requestedTab === 'b2b' ? 'B2B客户' : requestedTab === 'other' ? '其他客户' : '会员'
-    Taro.showToast({ title: err?.message || `加载待结账${tabLabel}失败`, icon: 'none' })
+    toastError(err, `加载待结账${tabLabel}失败`)
   } finally {
     if (sequence === refreshSequence) loading.value = false
   }
 }
 
-async function confirmPayment() {
-  if (!auth.token || confirming.value || !confirmAccounts.value.length) return
-  confirming.value = true
-  try {
-    for (const account of confirmAccounts.value) {
-      if (isB2BAccount(account)) {
-        await updateB2BSupplyOrderPaymentStatus(auth.token, Number(account.source_id || account.id), {
-          payment_status: 3,
-          paid_amount: Number(account.total_amount || 0)
-        })
-      } else {
-        await updateStoreAccount(auth.token, account.id, { payment_status: 1 })
-      }
-    }
-    Taro.showToast({ title: '账单已结清', icon: 'success' })
-    confirmOpen.value = false
-    await refresh()
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '修改失败', icon: 'none' })
-  } finally {
-    confirming.value = false
-  }
-}
+const {
+  confirmOpen,
+  confirming,
+  confirmAccounts,
+  activeConfirmMemberName,
+  confirmAmount,
+  openConfirm,
+  closeConfirm,
+  confirmPayment
+} = useUnpaidConfirm({ auth, refresh })
 
 useDidShow(() => {
   void refresh()

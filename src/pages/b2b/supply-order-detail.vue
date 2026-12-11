@@ -76,6 +76,7 @@ import { formatMoney, formatQuantityFixed as formatQty, formatDate } from '../..
 
 
 import { supplyPaymentLabel as paymentLabel } from '../../shared/payment'
+import { toastError } from '../../shared/feedback'
 
 const auth = useAuthStore()
 
@@ -100,8 +101,8 @@ async function refresh() {
   if (!auth.token || !id) return
   try {
     detail.value = await getB2BSupplyOrder(auth.token, id)
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '加载失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '加载失败')
   }
 }
 

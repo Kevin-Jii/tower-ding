@@ -92,6 +92,8 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
+import { toast, toastError, errorMessage } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
 
 
 import { ref } from 'vue'
@@ -148,12 +150,12 @@ const autoLoginChecked = ref(false)
 
 
 
-function onPhoneInput(e: any) {
+function onPhoneInput(e: ValueChangeEvent) {
   phone.value = String(e?.detail?.value || '')
 }
 
 
-function onPwdInput(e: any) {
+function onPwdInput(e: ValueChangeEvent) {
   password.value = String(e?.detail?.value || '')
 }
 
@@ -200,7 +202,7 @@ function redirectAuthedUser() {
 
 function onOpenUserAgreement() {
   Taro.navigateTo({ url: '/pages/login/user-agreement' }).catch(() => {
-    Taro.showToast({ title: '打开失败，请重试', icon: 'none' })
+    toast('打开失败，请重试')
   })
 }
 
@@ -208,7 +210,7 @@ function onOpenUserAgreement() {
 
 function onOpenPrivacyPolicy() {
   Taro.navigateTo({ url: '/pages/login/privacy-policy' }).catch(() => {
-    Taro.showToast({ title: '打开失败，请重试', icon: 'none' })
+    toast('打开失败，请重试')
   })
 }
 
@@ -224,19 +226,18 @@ function finishLogin() {
 async function onWechatPhoneLogin(event: GetPhoneNumberEvent) {
   if (loading.value) return
   if (!agreedTerms.value) {
-    Taro.showToast({ title: '请先阅读并同意用户协议和隐私政策', icon: 'none' })
+    toast('请先阅读并同意用户协议和隐私政策')
     return
   }
 
   const detail = event?.detail
   if (detail?.errMsg !== 'getPhoneNumber:ok' || !detail.code) {
     const denied = /deny|cancel/i.test(String(detail?.errMsg || ''))
-    Taro.showToast({
-      title: denied
+    toast(
+      denied
         ? '已取消手机号授权，可使用账号密码登录'
-        : '手机号授权失败，请重试或使用账号密码登录',
-      icon: 'none'
-    })
+        : '手机号授权失败，请重试或使用账号密码登录'
+    )
     return
   }
 
@@ -246,15 +247,14 @@ async function onWechatPhoneLogin(event: GetPhoneNumberEvent) {
     await auth.loginWithWechatPhone(detail.code)
     Taro.hideLoading()
     await finishLogin()
-  } catch (err: any) {
+  } catch (err) {
     Taro.hideLoading()
-    const message = String(err?.message || '')
-    Taro.showToast({
-      title: message.includes('用户不存在')
+    const message = errorMessage(err, '')
+    toast(
+      message.includes('用户不存在')
         ? '该手机号尚未开通账号，请联系管理员'
-        : message || '微信登录失败，请重试',
-      icon: 'none'
-    })
+        : message || '微信登录失败，请重试'
+    )
   } finally {
     loading.value = false
   }
@@ -265,15 +265,15 @@ async function onWechatPhoneLogin(event: GetPhoneNumberEvent) {
 async function onSubmit() {
   if (loading.value) return
   if (!agreedTerms.value) {
-    Taro.showToast({ title: '请先阅读并同意用户协议和隐私政策', icon: 'none' })
+    toast('请先阅读并同意用户协议和隐私政策')
     return
   }
   if (phone.value.trim().length !== 11) {
-    Taro.showToast({ title: '请输入 11 位手机号', icon: 'none' })
+    toast('请输入 11 位手机号')
     return
   }
   if (password.value.trim().length < 6) {
-    Taro.showToast({ title: '密码至少 6 位', icon: 'none' })
+    toast('密码至少 6 位')
     return
   }
 
@@ -288,9 +288,9 @@ async function onSubmit() {
     }
     Taro.hideLoading()
     await finishLogin()
-  } catch (err: any) {
+  } catch (err) {
     Taro.hideLoading()
-    Taro.showToast({ title: err?.message || '登录失败', icon: 'none' })
+    toastError(err, '登录失败')
   } finally {
     loading.value = false
   }

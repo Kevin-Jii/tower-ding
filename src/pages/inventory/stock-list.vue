@@ -74,7 +74,7 @@ import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 
 
-import { listAllInventories, listAllStoreSupplierProducts } from '../../services/api'
+import { listAllInventories, listAllStoreSupplierProducts, type InventoryWithProduct, type SupplierProduct } from '../../services/api'
 
 
 import { useAuthStore } from '../../stores/auth'
@@ -84,12 +84,15 @@ import { formatQuantityFixed as formatQty } from '../../shared/format'
 
 
 import { getSupplierProductId } from '../../shared/product'
+import { toastError } from '../../shared/feedback'
 
 
 const auth = useAuthStore()
 
 
-const list = ref<any[]>([])
+type StockRow = InventoryWithProduct & { category_id: number; category_name: string }
+
+const list = ref<StockRow[]>([])
 
 
 const loading = ref(false)
@@ -98,18 +101,18 @@ const loading = ref(false)
 const activeCategory = ref('all')
 
 
-const categorySource = ref<any[]>([])
+const categorySource = ref<Array<{ category_id: number; category_name: string }>>([])
 
 
 
-function qtyNum(inv) {
+function qtyNum(inv: StockRow) {
   const n = Number(inv?.quantity)
   return Number.isFinite(n) ? n : NaN
 }
 
 
 
-function isLowStock(inv) {
+function isLowStock(inv: StockRow) {
   const n = qtyNum(inv)
   return Number.isFinite(n) && n < 3
 }
@@ -170,23 +173,23 @@ const sortedList = computed(() => {
   return rows
 })
 
-function getProductCategoryId(product) {
+function getProductCategoryId(product: SupplierProduct) {
   return Number(product?.category_id || product?.category?.id || product?.product?.category_id || product?.product?.category?.id || 0)
 }
 
 
 
-function getProductCategoryName(product) {
+function getProductCategoryName(product: SupplierProduct) {
   return String(product?.category?.name || product?.category_name || product?.product?.category?.name || product?.product?.category_name || '').trim()
 }
 
-function getSupplierProductName(product, fallback) {
+function getSupplierProductName(product: SupplierProduct, fallback: string) {
   return String(product?.product_name || product?.name || product?.product?.product_name || product?.product?.name || fallback || '').trim()
 }
 
 
 
-function getSupplierProductUnit(product, fallback) {
+function getSupplierProductUnit(product: SupplierProduct, fallback: string) {
   return String(product?.unit || product?.product?.unit || fallback || '').trim()
 }
 
@@ -235,7 +238,7 @@ async function refresh() {
       activeCategory.value = 'all'
     }
   } catch (err) {
-    Taro.showToast({ title: err?.message || '加载失败', icon: 'none' })
+    toastError(err, '加载失败')
   } finally {
     loading.value = false
   }

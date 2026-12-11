@@ -94,71 +94,37 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
-
-
-import { computed, reactive, ref } from 'vue'
-
-
+import { computed, ref } from 'vue'
 import {
   createInventoryLossOrder,
   listDictDataByTypeCode,
-  listProductUnitSpecs,
-  listStoreAccounts,
   listStoreSupplierProducts,
   type DictData,
   type InventoryLossType,
-  type ProductUnitSpec,
-  type StoreAccount,
   type SupplierProduct
 } from '../../services/api'
-
-
+import { toast, toastError, toastSuccess } from '../../shared/feedback'
+import { formatQuantityOrOne as formatQty } from '../../shared/format'
+import type { ValueChangeEvent } from '../../shared/ui'
 import { useAuthStore } from '../../stores/auth'
+import { useLossAccounts } from './use-loss-accounts'
+import { useLossSelection } from './use-loss-selection'
 
-
-import { formatMoney, formatDate, formatQuantityOrOne as formatQty } from '../../shared/format'
-
-
-
-type LossSelection = {
-  quantity: number
-  unit: string
-  unitLabel: string
-  unitOptions: Array<{ label: string; value: string }>
-  remark: string
+type SupplierProductWithSupplier = SupplierProduct & {
+  supplier?: { supplier_name?: string }
 }
-
 
 const auth = useAuthStore()
 
-
 const products = ref<SupplierProduct[]>([])
-
 
 const reasonDict = ref<DictData[]>([])
 
-
-const accounts = ref<StoreAccount[]>([])
-
-
 const loading = ref(false)
-
 
 const submitting = ref(false)
 
-
 const formType = ref<InventoryLossType>('loss')
-
-
-const accountKeyword = ref('')
-
-
-const selectedAccountID = ref(0)
-
-
-const selection = reactive<Record<number, LossSelection>>({})
-
-
 
 const typeOptions: Array<{ label: string; value: InventoryLossType }> = [
   { label: '报损', value: 'loss' },
@@ -166,46 +132,44 @@ const typeOptions: Array<{ label: string; value: InventoryLossType }> = [
   { label: '赠送', value: 'gift' }
 ]
 
-
 const reasonKeywordMap: Record<InventoryLossType, string[]> = {
   loss: ['报损', '损耗', '破损', 'loss'],
   self_use: ['自用', '个人', '自留', 'self'],
   gift: ['赠送', '赠酒', '赠品', 'gift']
 }
 
+const {
+  selection,
+  selectedCount,
+  onLineRemarkInput,
+  isSelected,
+  toggleSelect,
+  incQty,
+  decQty,
+  selectedUnitLabel,
+  selectedUnitOptions,
+  selectUnit
+} = useLossSelection({ products, auth })
 
-
-const selectedCount = computed(() => Object.keys(selection).length)
-
+const {
+  accountKeyword,
+  selectedAccountID,
+  accountOptions,
+  accountIndex,
+  selectedAccount,
+  selectedAccountLabel,
+  onAccountKeywordInput,
+  onAccountChange,
+  loadAccounts,
+  searchAccounts
+} = useLossAccounts({ auth })
 
 const typeLabel = computed(() => typeOptions.find((item) => item.value === formType.value)?.label || '报损')
-
 
 const typeIndex = computed(() => {
   const idx = typeOptions.findIndex((item) => item.value === formType.value)
   return idx >= 0 ? idx : 0
 })
-
-
-const accountOptions = computed(() =>
-  accounts.value.map((item) => ({
-    label: accountLabel(item),
-    value: Number(item.id || 0)
-  }))
-)
-
-
-const accountIndex = computed(() => {
-  const idx = accountOptions.value.findIndex((item) => item.value === selectedAccountID.value)
-  return idx >= 0 ? idx : 0
-})
-
-
-const selectedAccount = computed(() => accounts.value.find((item) => Number(item.id || 0) === selectedAccountID.value) || null)
-
-
-const selectedAccountLabel = computed(() => selectedAccount.value ? accountLabel(selectedAccount.value) : '')
-
 
 const groupedProducts = computed(() => {
   const map = new Map<string, SupplierProduct[]>()
@@ -217,37 +181,13 @@ const groupedProducts = computed(() => {
   return Array.from(map.entries()).map(([name, items]) => ({ name, items }))
 })
 
-
-
-function onTypeChange(e: any) {
+function onTypeChange(e: ValueChangeEvent<number>) {
   const idx = Number(e?.detail?.value || 0)
   const nextType = typeOptions[idx]?.value || 'loss'
   if (nextType === formType.value) return
   formType.value = nextType
   resetFormData()
 }
-
-
-
-function onAccountKeywordInput(e: any) {
-  accountKeyword.value = String(e?.detail?.value || '')
-}
-
-
-
-function onAccountChange(e: any) {
-  const idx = Number(e?.detail?.value || 0)
-  selectedAccountID.value = accountOptions.value[idx]?.value || 0
-}
-
-
-
-function onLineRemarkInput(id: number, e: any) {
-  if (!selection[id]) return
-  selection[id].remark = String(e?.detail?.value || '')
-}
-
-
 
 function productCategoryName(p: SupplierProduct) {
   return String(
@@ -262,30 +202,11 @@ function productCategoryName(p: SupplierProduct) {
 
 
 function productMeta(p: SupplierProduct) {
-  const supplierName = String((p as any)?.supplier?.supplier_name || '').trim()
+  const supplierName = String((p as SupplierProductWithSupplier)?.supplier?.supplier_name || '').trim()
   const categoryName = productCategoryName(p)
   const spec = String(p?.spec || '').trim()
   return [supplierName, categoryName, spec].filter(Boolean).join(' · ') || `商品ID ${p.id}`
 }
-
-function accountLabel(item: StoreAccount) {
-  const no = String(item.account_no || item.order_no || `记账 #${item.id}`).trim()
-  const member = accountMemberLabel(item)
-  const amount = formatMoney(item.gross_total_amount ?? item.total_amount ?? item.income_amount ?? item.amount)
-  const date = formatDate(item.account_date || item.created_at)
-  return `${no} · ${member} · ¥${amount} · ${date}`
-}
-
-
-
-function accountMemberLabel(item: StoreAccount) {
-  const memberName = String(item.member?.name || '').trim()
-  const memberPhone = String(item.member?.phone || '').trim()
-  if (memberName && memberPhone) return `${memberName}/${memberPhone}`
-  return memberName || memberPhone || '散客'
-}
-
-
 
 function resetFormData() {
   accountKeyword.value = ''
@@ -294,118 +215,6 @@ function resetFormData() {
     delete selection[Number(key)]
   })
 }
-
-function isSelected(id: number) {
-  return selection[id] != null
-}
-
-
-
-function toggleSelect(id: number) {
-  if (selection[id]) {
-    delete selection[id]
-    return
-  }
-  const p = products.value.find((x) => x.id === id)
-  const fallback = String(p?.unit || '').trim() || '件'
-  selection[id] = {
-    quantity: 1,
-    unit: fallback,
-    unitLabel: fallback,
-    unitOptions: [{ label: fallback, value: fallback }],
-    remark: ''
-  }
-  void loadUnitOptionsForProduct(id, fallback)
-}
-
-
-
-function incQty(id: number) {
-  const row = selection[id]
-  if (!row) return
-  row.quantity = roundQty(row.quantity + 1)
-}
-
-
-
-function decQty(id: number) {
-  const row = selection[id]
-  if (!row) return
-  if (row.quantity <= 1) {
-    delete selection[id]
-  } else {
-    row.quantity = roundQty(row.quantity - 1)
-  }
-}
-
-
-
-function roundQty(n: number) {
-  return Math.round(n * 100) / 100
-}
-
-
-
-function selectedUnitLabel(id: number) {
-  return selection[id]?.unitLabel || selection[id]?.unit || '件'
-}
-
-
-
-function selectedUnitOptions(id: number) {
-  return selection[id]?.unitOptions || []
-}
-
-
-
-function selectUnit(id: number, option: { label?: string; value?: string }) {
-  const row = selection[id]
-  if (!row) return
-  row.unit = String(option?.value || '').trim()
-  row.unitLabel = String(option?.label || option?.value || '').trim()
-}
-
-
-
-function mapSpecUnits(specs: ProductUnitSpec[]) {
-  return specs
-    .filter((s) => s?.is_enabled !== false)
-    .map((s) => {
-      const unitCode = String(s?.unit_code || '').trim()
-      const unitName = String(s?.unit_name || unitCode || '').trim()
-      const factor = Number(s?.factor_to_base || 1)
-      return {
-        label: [unitName, factor > 1 ? `扣${formatQty(factor)}` : '']
-          .filter(Boolean)
-          .join(' / '),
-        value: unitName || unitCode
-      }
-    })
-    .filter((u) => u.value)
-}
-
-
-
-async function loadUnitOptionsForProduct(productId: number, fallbackUnit: string) {
-  if (!auth.token || !selection[productId]) return
-  try {
-    const specs = await listProductUnitSpecs(auth.token, productId)
-    const units = mapSpecUnits(specs)
-    if (units.length) {
-      selection[productId].unitOptions = units
-      selection[productId].unit = units[0].value
-      selection[productId].unitLabel = units[0].label
-      return
-    }
-  } catch {
-    // use fallback
-  }
-  selection[productId].unitOptions = [{ label: fallbackUnit, value: fallbackUnit }]
-  selection[productId].unit = fallbackUnit
-  selection[productId].unitLabel = fallbackUnit
-}
-
-
 
 async function loadProducts() {
   if (!auth.token) {
@@ -417,15 +226,13 @@ async function loadProducts() {
     products.value = await listStoreSupplierProducts(auth.token, {
       store_id: auth.storeId || undefined
     })
-  } catch (err: any) {
+  } catch (err) {
     products.value = []
-    Taro.showToast({ title: err?.message || '加载商品失败', icon: 'none' })
+    toastError(err, '加载商品失败')
   } finally {
     loading.value = false
   }
 }
-
-
 
 function mapReasonOptions(rows: DictData[]) {
   return rows
@@ -457,59 +264,20 @@ async function loadReasonOptions() {
   if (!auth.token) return
   try {
     reasonDict.value = await listDictDataByTypeCode(auth.token, 'PERSONALUSE')
-  } catch (err: any) {
+  } catch (err) {
     reasonDict.value = []
-    Taro.showToast({ title: err?.message || '加载报损字典失败', icon: 'none' })
+    toastError(err, '加载报损字典失败')
   }
 }
-
-
-
-async function loadAccounts(keyword = '') {
-  if (!auth.token) return
-  try {
-    const kw = String(keyword || '').trim()
-    const baseParams: Parameters<typeof listStoreAccounts>[1] = {
-      store_id: auth.storeId || undefined,
-      page: 1,
-      page_size: 50
-    }
-    let rows: StoreAccount[]
-    if (kw) {
-      rows = await listStoreAccounts(auth.token, { ...baseParams, order_no: kw })
-      if (!rows.length) {
-        rows = await listStoreAccounts(auth.token, { ...baseParams, member_keyword: kw })
-      }
-    } else {
-      rows = await listStoreAccounts(auth.token, baseParams)
-    }
-    accounts.value = rows
-    if (selectedAccountID.value && !rows.some((item) => Number(item.id || 0) === selectedAccountID.value)) {
-      selectedAccountID.value = 0
-    }
-  } catch (err: any) {
-    accounts.value = []
-    selectedAccountID.value = 0
-    Taro.showToast({ title: err?.message || '加载记账订单失败', icon: 'none' })
-  }
-}
-
-
-
-function searchAccounts() {
-  void loadAccounts(accountKeyword.value)
-}
-
-
 
 async function submit() {
   if (!auth.token || submitting.value) return
   if (formType.value === 'gift' && !selectedAccountID.value) {
-    Taro.showToast({ title: '请选择绑定的记账订单', icon: 'none' })
+    toast('请选择绑定的记账订单')
     return
   }
   if (formType.value === 'gift' && !Number(selectedAccount.value?.member_id || 0)) {
-    Taro.showToast({ title: '赠送单需绑定有会员的记账订单', icon: 'none' })
+    toast('赠送单需绑定有会员的记账订单')
     return
   }
   const items = Object.entries(selection)
@@ -521,12 +289,12 @@ async function submit() {
     }))
     .filter((item) => item.product_id > 0 && item.unit && item.quantity > 0)
   if (!items.length) {
-    Taro.showToast({ title: '请先选择商品', icon: 'none' })
+    toast('请先选择商品')
     return
   }
   const reason = resolveReasonValue()
   if (!reason) {
-    Taro.showToast({ title: '请先维护 PERSONALUSE 字典', icon: 'none' })
+    toast('请先维护 PERSONALUSE 字典')
     return
   }
   submitting.value = true
@@ -539,18 +307,16 @@ async function submit() {
       reason,
       items
     })
-    Taro.showToast({ title: '已提交', icon: 'success' })
+    toastSuccess('已提交')
     setTimeout(() => {
       Taro.navigateBack().catch(() => Taro.redirectTo({ url: '/pages/home/index' }))
     }, 400)
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '提交失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '提交失败')
   } finally {
     submitting.value = false
   }
 }
-
-
 
 useDidShow(() => {
   void loadProducts()

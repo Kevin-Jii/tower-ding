@@ -24,7 +24,9 @@
 </template>
 
 <script setup lang="ts">
-import Taro, { useDidShow } from '@tarojs/taro'
+import { useDidShow } from '@tarojs/taro'
+import { toast, toastSuccess, toastError } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
 
 
 import { computed, reactive, ref } from 'vue'
@@ -33,7 +35,9 @@ import { computed, reactive, ref } from 'vue'
 import {
   batchUpsertProductUnitSpecs,
   listProductUnitSpecs,
-  listStoreSupplierProducts
+  listStoreSupplierProducts,
+  type ProductUnitSpec,
+  type SupplierProduct
 } from '../../services/api'
 
 
@@ -59,10 +63,10 @@ const savingId = ref(0)
 const keyword = ref('')
 
 
-const rows = ref<any[]>([])
+const rows = ref<SupplierProduct[]>([])
 
 
-const draftMap = reactive<Record<string, any>>({})
+const draftMap = reactive<Record<string, ProductDraft>>({})
 
 
 const { unitOptions, loadUnitOptions } = useUnitDict()
@@ -77,20 +81,20 @@ const filteredRows = computed(() => {
 
 
 
-function onKwInput(e) {
+function onKwInput(e: ValueChangeEvent) {
   keyword.value = String(e?.detail?.value || '')
 }
 
 
 
-function parseNum(v) {
+function parseNum(v: string | number) {
   const n = Number(String(v || '').replace(/[^\d.]/g, ''))
   return Number.isFinite(n) ? n : 0
 }
 
 
 
-function normalizePrecision(n) {
+function normalizePrecision(n: number) {
   return Math.max(0, Math.min(6, Math.floor(Number.isFinite(n) ? n : 0)))
 }
 
@@ -120,14 +124,14 @@ function createProductDraft(): ProductDraft {
 
 
 
-function ensureDraft(productId) {
+function ensureDraft(productId: number) {
   if (!draftMap[productId]) draftMap[productId] = createProductDraft()
   return draftMap[productId]
 }
 
 
 
-function baseIndex(productId) {
+function baseIndex(productId: number) {
   const code = ensureDraft(productId).base.unit_code
   const idx = unitOptions.value.findIndex((o) => o.value === code)
   return idx >= 0 ? idx : 0
@@ -135,14 +139,14 @@ function baseIndex(productId) {
 
 
 
-function bigUnitOptions(productId) {
+function bigUnitOptions(productId: number) {
   const baseCode = ensureDraft(productId).base.unit_code
   return unitOptions.value.filter((o) => o.value !== baseCode)
 }
 
 
 
-function bigIndex(productId) {
+function bigIndex(productId: number) {
   const code = ensureDraft(productId).big.unit_code
   const options = bigUnitOptions(productId)
   const idx = options.findIndex((o) => o.value === code)
@@ -151,7 +155,7 @@ function bigIndex(productId) {
 
 
 
-function onSelectUnit(productId, part, idx) {
+function onSelectUnit(productId: number, part: 'base' | 'big', idx: number) {
   const draft = ensureDraft(productId)
   const list = part === 'big' ? bigUnitOptions(productId) : unitOptions.value
   if (!list.length) return
@@ -168,10 +172,10 @@ function onSelectUnit(productId, part, idx) {
 
 
 function onUnitNum(
-  productId,
-  part,
-  key,
-  rawValue
+  productId: number,
+  part: 'base' | 'big',
+  key: 'factor_to_base' | 'cost_price' | 'sale_price',
+  rawValue: string
 ) {
   const draft = ensureDraft(productId)
   const val = parseNum(rawValue)
@@ -184,13 +188,13 @@ function onUnitNum(
 
 
 
-function onPrecision(productId, part, rawValue) {
+function onPrecision(productId: number, part: 'base' | 'big', rawValue: string) {
   ensureDraft(productId)[part].precision = normalizePrecision(parseNum(rawValue))
 }
 
 
 
-function toggleBig(productId, enabled) {
+function toggleBig(productId: number, enabled: boolean) {
   const draft = ensureDraft(productId)
   draft.big_enabled = enabled
   draft.big.is_enabled = enabled
@@ -198,7 +202,7 @@ function toggleBig(productId, enabled) {
 
 
 
-function normalizeSpec(spec) {
+function normalizeSpec(spec: ProductUnitSpec) {
   return {
     unit_code: String(spec?.unit_code || '').trim(),
     unit_name: String(spec?.unit_name || '').trim(),
@@ -212,7 +216,7 @@ function normalizeSpec(spec) {
 
 
 
-async function loadOneDraft(productId) {
+async function loadOneDraft(productId: number) {
   if (!auth.token) return
   const specs = await listProductUnitSpecs(auth.token, productId)
   const d = createProductDraft()
@@ -266,7 +270,7 @@ async function loadRows() {
       })
     )
   } catch (err) {
-    Taro.showToast({ title: err?.message || '加载失败', icon: 'none' })
+    toastError(err, '加载失败')
     rows.value = []
   } finally {
     loading.value = false
@@ -275,7 +279,7 @@ async function loadRows() {
 
 
 
-function validateDraft(productId) {
+function validateDraft(productId: number) {
   const d = draftMap[productId]
   if (!d) return '未找到商品配置'
 
@@ -300,7 +304,7 @@ function validateDraft(productId) {
 
 
 
-async function saveRow(productId) {
+async function saveRow(productId: number) {
   if (!auth.token || savingId.value) return
   const d = draftMap[productId]
   if (!d) return
@@ -311,7 +315,7 @@ async function saveRow(productId) {
 
   const errText = validateDraft(productId)
   if (errText) {
-    Taro.showToast({ title: errText, icon: 'none' })
+    toast(errText)
     return
   }
 
@@ -343,9 +347,9 @@ async function saveRow(productId) {
   try {
     await batchUpsertProductUnitSpecs(auth.token, { product_id: productId, units })
     await loadOneDraft(productId)
-    Taro.showToast({ title: '保存成功', icon: 'success' })
+    toastSuccess('保存成功')
   } catch (err) {
-    Taro.showToast({ title: err?.message || '保存失败', icon: 'none' })
+    toastError(err, '保存失败')
   } finally {
     savingId.value = 0
   }

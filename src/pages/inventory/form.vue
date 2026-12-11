@@ -96,8 +96,8 @@
           </view>
 
           <view class="sheetField">
-            <view class="fieldLabel">整单备注</view>
-            <textarea class="textarea" :value="remark" placeholder="必填，例如盘点修正、日常销售出库" @input="onRemark" />
+            <view class="fieldLabel">{{ type === 2 ? '出库原因（必填）' : '整单备注（选填）' }}</view>
+            <textarea class="textarea" :value="remark" :placeholder="type === 2 ? '必填，例如盘点修正、日常销售出库' : '选填，可不填写'" @input="onRemark" />
           </view>
 
           <view class="sheetActions">
@@ -111,114 +111,83 @@
 </template>
 
 <script setup lang="ts">
-import Taro, { useDidShow, useRouter } from '@tarojs/taro'
-
-
-import { computed, reactive, ref } from 'vue'
-
-
-import {
-  createInventoryOrder,
-  listDictDataByTypeCode,
-  listProductUnitSpecs,
-  listStoreSupplierProducts
-} from '../../services/api'
-
-
+import { useDidShow, useRouter } from '@tarojs/taro'
+import { computed, ref } from 'vue'
+import { listStoreSupplierProducts, type SupplierProduct } from '../../services/api'
 import { useAuthStore } from '../../stores/auth'
-
-
 import { formatMoney, formatQuantityOrOne as formatQty } from '../../shared/format'
+import { toastError } from '../../shared/feedback'
+import { useInventorySelection } from './use-inventory-selection'
+import { useInventorySubmit } from './use-inventory-submit'
 
+/** 接口实际返回带 supplier，SupplierProduct 类型未声明 */
+type InventoryProduct = SupplierProduct & {
+  supplier?: { supplier_name?: string }
+}
 
 const auth = useAuthStore()
 
-
 const router = useRouter()
 
-
 const type = ref(1)
-
-
-const reason = ref('')
-
-
-const remark = ref('')
-
-
-const reasonOptions = ref<any[]>([])
-
-
-const reasonDictLoading = ref(false)
-
-
-const products = ref<any[]>([])
-
-
-const loading = ref(false)
-
-
-const submitting = ref(false)
-
-
-const submitSheetOpen = ref(false)
-
 
 const typeOptions = [
   { label: '入库', value: 1 },
   { label: '出库', value: 2 }
 ]
 
+const products = ref<InventoryProduct[]>([])
 
+const loading = ref(false)
 
-/** 已选商品 id -> 数量与单位（步进器维护，最小为 1） */
-const selection = reactive<Record<string, any>>({})
+const {
+  selection,
+  selectedCount,
+  isSelected,
+  toggleSelect,
+  incQty,
+  decQty,
+  selectedUnitLabel,
+  selectedUnitOptions,
+  selectUnit
+} = useInventorySelection({ products, auth })
 
-
-
-const selectedCount = computed(() => Object.keys(selection).length)
-
+const {
+  remark,
+  reasonOptions,
+  reasonDictLoading,
+  submitting,
+  submitSheetOpen,
+  reasonIndex,
+  reasonLabel,
+  onRemark,
+  onReasonChange,
+  openSubmitSheet,
+  closeSubmitSheet,
+  loadReasonDict,
+  submit
+} = useInventorySubmit({ auth, type, selection, selectedCount })
 
 const typeIndex = computed(() => {
   const i = typeOptions.findIndex((o) => o.value === type.value)
   return i >= 0 ? i : 0
 })
 
-
 const typeLabel = computed(() => typeOptions[typeIndex.value]?.label || '请选择')
 
-
 const groupedProducts = computed(() => {
-  const map = new Map()
+  const map = new Map<string, InventoryProduct[]>()
   products.value.forEach((p) => {
     const name = productCategoryName(p)
     if (!map.has(name)) map.set(name, [])
-    map.get(name).push(p)
+    map.get(name)!.push(p)
   })
   return Array.from(map.entries()).map(([name, items]) => ({ name, items }))
 })
 
-
-const reasonIndex = computed(() => {
-  const i = reasonOptions.value.findIndex((o) => o.value === reason.value)
-  return i >= 0 ? i : 0
-})
-
-
-const reasonLabel = computed(() => reasonOptions.value[reasonIndex.value]?.label || '请选择原因')
-
-
-
-function onRemark(e) {
-  remark.value = String(e?.detail?.value || '')
-}
-
-
-
-function selectType(value) {
+function selectType(value: number) {
   type.value = Number(value) === 2 ? 2 : 1
 }
-
 
 
 function applyRouteType() {
@@ -231,107 +200,14 @@ function applyRouteType() {
 }
 
 
-
-function onReasonChange(e) {
-  const idx = Number(e?.detail?.value || 0)
-  reason.value = reasonOptions.value[idx]?.value || ''
-}
-
-
-
-function openSubmitSheet() {
-  if (!selectedCount.value) {
-    Taro.showToast({ title: '请先选择商品', icon: 'none' })
-    return
-  }
-  submitSheetOpen.value = true
-}
-
-
-
-function closeSubmitSheet() {
-  if (submitting.value) return
-  submitSheetOpen.value = false
-}
-
-
-
-function isSelected(id) {
-  return selection[id] != null
-}
-
-
-
-function toggleSelect(id) {
-  if (selection[id]) {
-    delete selection[id]
-  } else {
-    const p = products.value.find((x) => x.id === id)
-    const fallback = String(p?.unit || '').trim() || '件'
-    selection[id] = {
-      quantity: 1,
-      unit: fallback,
-      unitLabel: fallback,
-      unitOptions: [{ label: fallback, value: fallback }]
-    }
-    void loadUnitOptionsForProduct(id, fallback)
-  }
-}
-
-
-
-function incQty(id) {
-  const row = selection[id]
-  if (!row) return
-  row.quantity = roundQty(row.quantity + 1)
-}
-
-
-
-function decQty(id) {
-  const row = selection[id]
-  if (!row) return
-  if (row.quantity <= 1) {
-    delete selection[id]
-  } else {
-    row.quantity = roundQty(row.quantity - 1)
-  }
-}
-
-
-
-function roundQty(n) {
-  return Math.round(n * 100) / 100
-}
-
-function selectedUnitLabel(id) {
-  return selection[id]?.unitLabel || selection[id]?.unit || '件'
-}
-
-
-
-function selectedUnitOptions(id) {
-  return selection[id]?.unitOptions || []
-}
-
-
-
-function selectUnit(id, option) {
-  const row = selection[id]
-  if (!row) return
-  row.unit = String(option?.value || '').trim()
-  row.unitLabel = String(option?.label || option?.value || '').trim()
-}
-
-function displayPrice(p) {
+function displayPrice(p: InventoryProduct) {
   const cands = [Number(p.price || 0), Number(p.bottle_price || 0), Number(p.case_price || 0)]
   const valid = cands.find((v) => Number.isFinite(v) && v > 0)
   return valid || 0
 }
 
 
-
-function productMeta(p) {
+function productMeta(p: InventoryProduct) {
   const supplierName = String(p?.supplier?.supplier_name || '').trim()
   const categoryName = productCategoryName(p)
   const spec = String(p?.spec || '').trim()
@@ -339,8 +215,7 @@ function productMeta(p) {
 }
 
 
-
-function productCategoryName(p) {
+function productCategoryName(p: InventoryProduct) {
   return String(
     p?.category?.name ||
     p?.category_name ||
@@ -349,85 +224,6 @@ function productCategoryName(p) {
     ''
   ).trim() || '未分类商品'
 }
-
-
-
-function mapReasonOptions(rows) {
-  return rows
-    .map((r) => ({
-      label: String(r.label || r.value || '').trim() || String(r.value || ''),
-      value: String(r.value || '').trim()
-    }))
-    .filter((o) => o.value)
-}
-
-
-
-function mapSpecUnits(specs) {
-  return specs
-    .filter((s) => s?.is_enabled !== false)
-    .map((s) => {
-      const unitCode = String(s?.unit_code || '').trim()
-      const unitName = String(s?.unit_name || unitCode || '').trim()
-      const factor = Number(s?.factor_to_base || 1)
-      return {
-        label: factor > 1 ? `${unitName} x${factor}` : unitName,
-        value: unitCode || unitName,
-        factor
-      }
-    })
-    .filter((u) => u.value)
-    .sort((a, b) => a.factor - b.factor)
-}
-
-
-
-async function loadUnitOptionsForProduct(productId, fallbackUnit) {
-  if (!auth.token || !selection[productId]) return
-  try {
-    const specs = await listProductUnitSpecs(auth.token, productId)
-    const units = mapSpecUnits(specs)
-    if (units.length) {
-      selection[productId].unitOptions = units
-      const exists = units.some((u) => u.value === selection[productId].unit)
-      if (!exists) {
-        selection[productId].unit = units[0].value
-        selection[productId].unitLabel = units[0].label
-      } else {
-        const selected = units.find((u) => u.value === selection[productId].unit)
-        selection[productId].unitLabel = selected?.label || selection[productId].unit
-      }
-      return
-    }
-  } catch {
-    // ignore and use fallback
-  }
-  selection[productId].unitOptions = [{ label: fallbackUnit, value: fallbackUnit }]
-  selection[productId].unit = fallbackUnit
-  selection[productId].unitLabel = fallbackUnit
-}
-
-
-
-async function loadReasonDict() {
-  if (!auth.token) return
-  reasonDictLoading.value = true
-  try {
-    const rows = await listDictDataByTypeCode(auth.token, 'inventory_reason')
-    reasonOptions.value = mapReasonOptions(rows)
-    const allowed = new Set(reasonOptions.value.map((o) => o.value))
-    if (!reason.value || !allowed.has(reason.value)) {
-      const def = rows.find((r) => r.is_default)
-      reason.value = String(def?.value || rows[0]?.value || '').trim()
-    }
-  } catch (err) {
-    reasonOptions.value = []
-    Taro.showToast({ title: err?.message || '加载原因字典失败', icon: 'none' })
-  } finally {
-    reasonDictLoading.value = false
-  }
-}
-
 
 
 async function loadAllProducts() {
@@ -439,57 +235,12 @@ async function loadAllProducts() {
       store_id: storeId
     })
   } catch (err) {
-    Taro.showToast({ title: err?.message || '加载商品失败', icon: 'none' })
+    toastError(err, '加载商品失败')
     products.value = []
   } finally {
     loading.value = false
   }
 }
-
-
-
-async function submit() {
-  if (!auth.token) return
-  const r = reason.value.trim()
-  if (!r) {
-    Taro.showToast({ title: '请选择原因', icon: 'none' })
-    return
-  }
-  if (!remark.value.trim()) {
-    Taro.showToast({ title: '请填写整单备注', icon: 'none' })
-    return
-  }
-  const items = Object.entries(selection)
-    .map(([pid, v]) => ({
-      product_id: Number(pid),
-      quantity: v.quantity,
-      unit: String(v.unit || '').trim() || '件',
-      remark: undefined
-    }))
-    .filter((it) => it.product_id > 0 && it.quantity > 0 && Boolean(it.unit))
-  if (!items.length) {
-    Taro.showToast({ title: '请至少选择一种商品', icon: 'none' })
-    return
-  }
-  submitting.value = true
-  try {
-    const order = await createInventoryOrder(auth.token, {
-      type: type.value,
-      reason: r,
-      remark: remark.value.trim(),
-      items
-    })
-    Taro.showToast({ title: '已提交', icon: 'success' })
-    setTimeout(() => {
-      Taro.redirectTo({ url: `/pages/inventory/order-detail?id=${order.id}` })
-    }, 400)
-  } catch (err) {
-    Taro.showToast({ title: err?.message || '提交失败', icon: 'none' })
-  } finally {
-    submitting.value = false
-  }
-}
-
 
 
 useDidShow(() => {

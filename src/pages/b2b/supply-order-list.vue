@@ -118,6 +118,7 @@ import { formatMoney, formatDate } from '../../shared/format'
 
 
 import { supplyPaymentLabel as paymentLabel } from '../../shared/payment'
+import { toastError } from '../../shared/feedback'
 
 const auth = useAuthStore()
 
@@ -200,9 +201,9 @@ async function refresh() {
       page: 1,
       page_size: 50
     })
-  } catch (err: any) {
+  } catch (err) {
     orders.value = []
-    Taro.showToast({ title: err?.message || '加载供货单失败', icon: 'none' })
+    toastError(err, '加载供货单失败')
   } finally {
     loading.value = false
   }
@@ -216,8 +217,8 @@ async function markDelivered(row: B2BSupplyOrder) {
   try {
     await updateB2BSupplyOrderDeliveryStatus(auth.token, row.id, { delivery_status: 2 })
     await refresh()
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '操作失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '操作失败')
   } finally {
     actionLoading.value = ''
   }
@@ -234,8 +235,8 @@ async function markPaid(row: B2BSupplyOrder) {
       paid_amount: Number(row.total_amount || 0)
     })
     await refresh()
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '操作失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '操作失败')
   } finally {
     actionLoading.value = ''
   }

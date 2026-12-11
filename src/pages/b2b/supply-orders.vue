@@ -79,6 +79,7 @@ import { useAuthStore } from "../../stores/auth";
 import { formatMoney } from "../../shared/format";
 
 import { noopTouchMove } from "../../shared/ui";
+import { toastError } from "../../shared/feedback";
 
 const auth = useAuthStore();
 
@@ -136,9 +137,9 @@ async function refresh() {
       page: 1,
       page_size: 100,
     });
-  } catch (err: any) {
+  } catch (err) {
     customers.value = [];
-    Taro.showToast({ title: err?.message || "加载客户失败", icon: "none" });
+    toastError(err, "加载客户失败");
   } finally {
     loading.value = false;
   }
@@ -159,11 +160,8 @@ async function openPriceDialog(customer: B2BCustomer) {
     activePrices.value = rows.filter((item) =>
       priceMatchesCustomer(item, customer),
     );
-  } catch (err: any) {
-    Taro.showToast({
-      title: err?.message || "加载供货价失败",
-      icon: "none",
-    });
+  } catch (err) {
+    toastError(err, "加载供货价失败");
   } finally {
     priceLoading.value = false;
   }
