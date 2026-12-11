@@ -38,29 +38,25 @@
 </view>
 </template>
 
-<script lang="ts">
-import { defineComponent, type PropType } from 'vue'
+<script setup lang="ts">
+import { type PropType } from 'vue'
 
 import LucideIcon from '../../../components/LucideIcon.vue'
 
 import type { AccountCardViewModel } from './account-card-types'
 
-export default defineComponent({
-  name: 'AccountingRecordCard',
-  components: { LucideIcon },
-  props: {
-    view: { type: Object as PropType<AccountCardViewModel>, required: true }
-  },
-  emits: ['tap', 'bind-consumables', 'edit', 'configure'],
-  setup(_props, { emit }) {
-    return {
-      onTap: () => emit('tap'),
-      onBindConsumables: () => emit('bind-consumables'),
-      onEdit: () => emit('edit'),
-      onConfigure: () => emit('configure')
-    }
-  }
+defineOptions({ name: 'AccountingRecordCard' })
+
+defineProps({
+  view: { type: Object as PropType<AccountCardViewModel>, required: true }
 })
+
+const emit = defineEmits(['tap', 'bind-consumables', 'edit', 'configure'])
+
+const onTap = () => emit('tap')
+const onBindConsumables = () => emit('bind-consumables')
+const onEdit = () => emit('edit')
+const onConfigure = () => emit('configure')
 </script>
 
 <style lang="less" src="./AccountingRecordCard.less"></style>

@@ -19,14 +19,13 @@
 </view>
 </template>
 
-<script lang="ts">
-import { defineComponent, type PropType } from 'vue'
+<script setup lang="ts">
+import { type PropType } from 'vue'
+defineOptions({ name: 'BillTicket' })
 
 export type BillTicketStatus = 'paid' | 'unpaid' | 'neutral'
 
-export default defineComponent({
-  name: 'BillTicket',
-  props: {
+const props = defineProps({
     status: {
       type: String as PropType<BillTicketStatus>,
       default: 'neutral'
@@ -35,16 +34,12 @@ export default defineComponent({
       type: Boolean,
       default: false
     }
-  },
-  emits: ['tap'],
-  setup(props, { emit }) {
-    function onTap() {
-      if (props.clickable) emit('tap')
-    }
+  })
+const emit = defineEmits(['tap'])
 
-    return { onTap }
-  }
-})
+function onTap() {
+  if (props.clickable) emit('tap')
+}
 </script>
 
 <style lang="less" src="./BillTicket.less"></style>

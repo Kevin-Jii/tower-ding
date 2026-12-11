@@ -17,22 +17,16 @@
 </view>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue'
+<script setup lang="ts">
+import { noopTouchMove } from '../shared/ui'
+defineOptions({ name: 'HalfScreenDialog' })
 
-export default defineComponent({
-  name: 'HalfScreenDialog',
-  props: {
+defineProps({
     title: { type: String, required: true },
     subtitle: { type: String, default: '' },
     closable: { type: Boolean, default: true }
-  },
-  emits: ['close'],
-  setup(_, { emit }) {
-    function noopTouchMove() {}
-    return { emit, noopTouchMove }
-  }
-})
+  })
+const emit = defineEmits(['close'])
 </script>
 
 <style lang="less" src="./HalfScreenDialog.less"></style>

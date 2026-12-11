@@ -65,18 +65,6 @@
   </view>
 </template>
 
-<script lang="ts">
-
-
-export default {
-  setup() {
-    
-
-    return {
-
-    }
-  }
-}
-</script>
+<script setup lang="ts"></script>
 
 <style lang="less" src="./user-agreement.less"></style>

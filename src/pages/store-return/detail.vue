@@ -54,7 +54,7 @@
   </view>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 
 
@@ -66,82 +66,40 @@ import { getStoreReturn, type StoreReturn } from '../../services/api'
 
 import { useAuthStore } from '../../stores/auth'
 
-export default {
-  setup() {
-    const auth = useAuthStore()
-    
-    
-    const router = useRouter()
-    
-    
-    const id = Number(router.params?.id || 0)
-    
-    
-    const detail = ref<StoreReturn | null>(null)
-    
-    
-    
-    function formatMoney(v: any) {
-      const n = Number(v || 0)
-      return Number.isFinite(n) ? n.toFixed(2) : '0.00'
-    }
-    
-    
-    
-    function formatQty(v: any) {
-      const n = Number(v || 0)
-      if (!Number.isFinite(n)) return '--'
-      return Number.isInteger(n) ? String(n) : n.toFixed(2)
-    }
-    
-    
-    
-    function formatDate(v?: string) {
-      if (!v) return '-'
-      return String(v).slice(0, 10)
-    }
+
+import { formatMoney, formatQuantityFixed as formatQty, formatDate } from '../../shared/format'
+
+const auth = useAuthStore()
 
 
-    function previewPhoto(index: number) {
-      const urls = detail.value?.photos || []
-      if (!urls[index]) return
-      void Taro.previewImage({ current: urls[index], urls })
-    }
-    
-    
-    
-    async function refresh() {
-      if (!auth.token || !id) return
-      try {
-        detail.value = await getStoreReturn(auth.token, id)
-      } catch (err: any) {
-        Taro.showToast({ title: err?.message || '加载失败', icon: 'none' })
-      }
-    }
-    
-    
-    
-    useDidShow(() => refresh())
+const router = useRouter()
 
-    return {
-      Taro,
-      useDidShow,
-      useRouter,
-      ref,
-      getStoreReturn,
-      useAuthStore,
-      auth,
-      router,
-      id,
-      detail,
-      formatMoney,
-      formatQty,
-      formatDate,
-      previewPhoto,
-      refresh,
-    }
+
+const id = Number(router.params?.id || 0)
+
+
+const detail = ref<StoreReturn | null>(null)
+
+function previewPhoto(index: number) {
+  const urls = detail.value?.photos || []
+  if (!urls[index]) return
+  void Taro.previewImage({ current: urls[index], urls })
+}
+
+
+
+async function refresh() {
+  if (!auth.token || !id) return
+  try {
+    detail.value = await getStoreReturn(auth.token, id)
+  } catch (err: any) {
+    Taro.showToast({ title: err?.message || '加载失败', icon: 'none' })
   }
 }
+
+
+
+useDidShow(() => refresh())
 </script>
 
 <style lang="less" src="./detail.less"></style>

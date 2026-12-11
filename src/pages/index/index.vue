@@ -4,15 +4,9 @@
 </view>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import Counter from '../../components/Counter.vue'
-
-export default {
-  name: 'Index',
-  components: {
-    Counter
-  }
-}
+defineOptions({ name: 'Index' })
 </script>
 
 <style lang="less" src="./index.less"></style>

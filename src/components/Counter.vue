@@ -5,22 +5,15 @@
 </view>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue'
+<script setup lang="ts">
 import { useCounterStore } from '../stores/counter'
+defineOptions({ name: 'Counter' })
 
-export default defineComponent({
-  name: 'Counter',
-  setup() {
-    const counter = useCounterStore()
+const counter = useCounterStore()
 
-    function onAdd() {
-      counter.increment()
-    }
-
-    return { counter, onAdd }
-  }
-})
+function onAdd() {
+  counter.increment()
+}
 </script>
 
 <style lang="less" src="./Counter.less"></style>

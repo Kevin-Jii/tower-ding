@@ -41,12 +41,14 @@
   </view>
 </template>
 
-<script lang="ts">
-import { defineComponent, type PropType } from 'vue'
+<script setup lang="ts">
+import { type PropType } from 'vue'
 import type { DictOption } from '../../../../services/api'
 import type { DraftUnit } from '../types'
 
-export type UnitConfigBlockProps = {
+defineOptions({ name: 'UnitConfigBlock' })
+
+type UnitConfigBlockProps = {
   title: string
   isBase: boolean
   unit: DraftUnit
@@ -57,7 +59,7 @@ export type UnitConfigBlockProps = {
   onPrecisionChange: (value: string) => void
 }
 
-export function useUnitConfigBlock(props: UnitConfigBlockProps) {
+function useUnitConfigBlock(props: UnitConfigBlockProps) {
   function numStr(value: unknown) {
     const amount = Number(value || 0)
     return Number.isFinite(amount) ? String(amount) : '0'
@@ -86,9 +88,7 @@ export function useUnitConfigBlock(props: UnitConfigBlockProps) {
   return { numStr, onSelect, onFactorInput, onCostInput, onSaleInput, onPrecisionInput }
 }
 
-export default defineComponent({
-  name: 'UnitConfigBlock',
-  props: {
+const props = defineProps({
     title: { type: String, required: true },
     isBase: { type: Boolean, required: true },
     unit: { type: Object as PropType<DraftUnit>, required: true },
@@ -97,9 +97,7 @@ export default defineComponent({
     onSelectUnit: { type: Function as PropType<UnitConfigBlockProps['onSelectUnit']>, required: true },
     onNumberChange: { type: Function as PropType<UnitConfigBlockProps['onNumberChange']>, required: true },
     onPrecisionChange: { type: Function as PropType<UnitConfigBlockProps['onPrecisionChange']>, required: true }
-  },
-  setup(props) {
-    return useUnitConfigBlock(props as UnitConfigBlockProps)
-  }
-})
+  })
+
+const { numStr, onSelect, onFactorInput, onCostInput, onSaleInput, onPrecisionInput } = useUnitConfigBlock(props as UnitConfigBlockProps)
 </script>

@@ -32,29 +32,23 @@
 </view>
 </template>
 
-<script lang="ts">
-import { defineComponent, type PropType } from 'vue'
+<script setup lang="ts">
+import { type PropType } from 'vue'
 import type { RememberedLogin } from '../shared/login-accounts'
+import { noopTouchMove } from '../shared/ui'
+defineOptions({ name: 'RememberedAccountsSheet' })
 
-export default defineComponent({
-  name: 'RememberedAccountsSheet',
-  props: {
+defineProps({
     accounts: { type: Array as PropType<RememberedLogin[]>, required: true },
     switching: { type: Boolean, default: false }
-  },
-  emits: ['select', 'close', 'use-other'],
-  setup(_, { emit }) {
-    function maskPhone(phone: string) {
-      const value = String(phone || '')
-      if (value.length < 7) return value
-      return `${value.slice(0, 3)}****${value.slice(-4)}`
-    }
+  })
+const emit = defineEmits(['select', 'close', 'use-other'])
 
-    function noopTouchMove() {}
-
-    return { emit, maskPhone, noopTouchMove }
-  }
-})
+function maskPhone(phone: string) {
+  const value = String(phone || '')
+  if (value.length < 7) return value
+  return `${value.slice(0, 3)}****${value.slice(-4)}`
+}
 </script>
 
 <style lang="less" src="./RememberedAccountsSheet.less"></style>

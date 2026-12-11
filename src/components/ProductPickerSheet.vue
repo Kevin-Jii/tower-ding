@@ -27,8 +27,10 @@
 </view>
 </template>
 
-<script lang="ts">
-import { defineComponent, type PropType } from 'vue'
+<script setup lang="ts">
+import { type PropType } from 'vue'
+import { noopTouchMove } from '../shared/ui'
+defineOptions({ name: 'ProductPickerSheet' })
 
 type Tab = {
   label: string
@@ -37,21 +39,13 @@ type Tab = {
 
 type Product = Record<string, any>
 
-export default defineComponent({
-  name: 'ProductPickerSheet',
-  props: {
+defineProps({
     title: { type: String, required: true },
     tabs: { type: Array as PropType<Tab[]>, required: true },
     activeCategory: { type: String, required: true },
     products: { type: Array as PropType<Product[]>, required: true }
-  },
-  emits: ['update:activeCategory', 'select', 'close'],
-  setup(_, { emit }) {
-    function noopTouchMove() {}
-
-    return { emit, noopTouchMove }
-  }
-})
+  })
+const emit = defineEmits(['update:activeCategory', 'select', 'close'])
 </script>
 
 <style lang="less" src="./ProductPickerSheet.less"></style>

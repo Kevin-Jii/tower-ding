@@ -63,13 +63,16 @@
   </view>
 </template>
 
-<script lang="ts">
-import { defineComponent, type PropType } from 'vue'
+<script setup lang="ts">
+import { type PropType } from 'vue'
 import type { DictOption, SupplierProduct } from '../../../../services/api'
 import type { ProductDraft } from '../types'
 import UnitConfigBlock from './unit-config-block.vue'
+import { formatMoney as money } from '../../../../shared/format'
 
-export type ProductUnitCardProps = {
+defineOptions({ name: 'ProductUnitCard' })
+
+type ProductUnitCardProps = {
   row: SupplierProduct
   draft: ProductDraft
   unitOptions: DictOption[]
@@ -87,23 +90,15 @@ export type ProductUnitCardProps = {
   onSave: () => void
 }
 
-export function useProductUnitCard(props: ProductUnitCardProps) {
+function useProductUnitCard(props: ProductUnitCardProps) {
   function onSwitchChange(e: any) {
     props.onToggleBig(Boolean(e?.detail?.value))
-  }
-
-  function money(value: number) {
-    const amount = Number(value || 0)
-    return Number.isFinite(amount) ? amount.toFixed(2) : '0.00'
   }
 
   return { onSwitchChange, money }
 }
 
-export default defineComponent({
-  name: 'ProductUnitCard',
-  components: { UnitConfigBlock },
-  props: {
+const props = defineProps({
     row: { type: Object as PropType<SupplierProduct>, required: true },
     draft: { type: Object as PropType<ProductDraft>, required: true },
     unitOptions: { type: Array as PropType<DictOption[]>, required: true },
@@ -119,9 +114,7 @@ export default defineComponent({
     onBasePrecision: { type: Function as PropType<ProductUnitCardProps['onBasePrecision']>, required: true },
     onBigPrecision: { type: Function as PropType<ProductUnitCardProps['onBigPrecision']>, required: true },
     onSave: { type: Function as PropType<ProductUnitCardProps['onSave']>, required: true }
-  },
-  setup(props) {
-    return useProductUnitCard(props as ProductUnitCardProps)
-  }
-})
+  })
+
+const { onSwitchChange } = useProductUnitCard(props as ProductUnitCardProps)
 </script>
