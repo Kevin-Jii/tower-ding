@@ -94,8 +94,8 @@
 }
 
 .categoryTab {
-  padding: 10px 18px;
-  border-radius: 14px;
+  padding: 12px 24px;
+  border-radius: 999px;
   border: 1px solid #d7dee9;
   background: #fff;
   color: #5c6472;
@@ -105,115 +105,135 @@
 }
 
 .categoryTab--on {
-  color: #2e5aac;
-  border-color: #8db0f3;
-  background: #eef4ff;
+  color: #fff;
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  font-weight: 800;
 }
 
 .stockListPanel {
-  margin-top: 16px;
+  margin-top: 8px;
 }
 
-.stockListPanel .section-title {
-  margin-top: 0;
-}
-
-.stockList {
-  margin-top: 14px;
+.stockSections {
   padding-bottom: calc(24px + var(--page-safe-bottom));
   box-sizing: border-box;
 }
 
-.stockRow {
-  margin-bottom: 14px;
-  border-radius: 28px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 14px 34px rgba(83, 96, 122, 0.07);
-  border: 1px solid rgba(232, 236, 243, 0.95);
+.stockSection {
+  margin-top: 28px;
 }
 
-.stockRow--warn {
-  background: linear-gradient(118deg, #fffbf6 0%, #fff4ea 45%, #fffcfa 100%);
-  border: 1px solid rgba(235, 175, 135, 0.5);
-  box-shadow:
-    0 16px 42px rgba(210, 120, 80, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
-}
-
-.stockRowInner {
-  position: relative;
+.sectionHead {
   display: flex;
   align-items: center;
-  padding: 22px 22px 22px 18px;
-  gap: 14px;
+  gap: 12px;
+  padding: 0 4px;
 }
 
-.stockAccent {
-  position: absolute;
-  left: 0;
-  top: 18px;
-  bottom: 18px;
-  width: 6px;
-  border-radius: 0 6px 6px 0;
-  background: linear-gradient(180deg, #ffb86c 0%, #f07850 55%, #e85d4a 100%);
-  box-shadow: 2px 0 12px rgba(240, 100, 70, 0.35);
+.sectionBar {
+  width: 8px;
+  height: 30px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+}
+
+.sectionName {
+  font-size: 31px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.sectionCount {
+  font-size: 22px;
+  color: #93a3b8;
+  font-weight: 700;
+}
+
+.sectionLow {
+  margin-left: auto;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #fff1e8;
+  border: 1px solid #f3c9ae;
+  color: #b45309;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.stockCard {
+  margin-top: 16px;
+  background: #fff;
+  border: 1px solid #e6ecf5;
+  border-radius: 24px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+}
+
+.stockRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 24px;
+  box-sizing: border-box;
+}
+
+.stockRow + .stockRow {
+  border-top: 1px solid #eef2f7;
 }
 
 .stockMain {
   flex: 1;
   min-width: 0;
-  padding-left: 8px;
 }
 
 .stockName {
-  font-size: 30px;
+  font-size: 29px;
   font-weight: 800;
-  color: #111418;
-  line-height: 1.25;
+  color: #111827;
+  line-height: 1.3;
 }
 
 .stockMeta {
-  margin-top: 8px;
+  margin-top: 6px;
   font-size: 22px;
-  color: #7a8392;
+  color: #93a3b8;
 }
 
 .stockRight {
   flex-shrink: 0;
-  text-align: right;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
+  align-items: center;
+  gap: 14px;
 }
 
 .pillWarn {
-  padding: 6px 14px;
+  padding: 5px 14px;
   border-radius: 999px;
   font-size: 20px;
-  font-weight: 700;
-  color: #a84a2c;
-  background: rgba(255, 255, 255, 0.75);
-  border: 1px solid rgba(232, 160, 130, 0.55);
+  font-weight: 800;
+  color: #b45309;
+  background: #fff1e8;
+  border: 1px solid #f3c9ae;
 }
 
 .stockQty {
-  font-size: 34px;
+  font-size: 36px;
   font-weight: 900;
-  color: #111418;
+  color: #123a7a;
   letter-spacing: -0.5px;
+  text-align: right;
 }
 
 .stockQty--warn {
-  color: #b84528;
+  color: #c2410c;
 }
 
 .stockUnit {
   margin-left: 6px;
   font-size: 22px;
-  font-weight: 600;
-  color: #7a8392;
+  font-weight: 700;
+  color: #93a3b8;
 }
 
 .hint {

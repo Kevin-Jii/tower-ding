@@ -41,22 +41,27 @@
       </view>
 
       <view class="stockListPanel">
-        <view class="section-title">{{ activeCategoryLabel }}列表</view>
         <view v-if="loading" class="hint card">加载中…</view>
-        <view v-else-if="!sortedList.length" class="hint card">当前分类暂无库存数据</view>
-        <view v-else class="stockList">
-          <view v-for="inv in sortedList" :key="inv.id" :class="['stockRow', isLowStock(inv) ? 'stockRow--warn' : '']">
-            <view class="stockRowInner">
-              <view v-if="isLowStock(inv)" class="stockAccent" />
-              <view class="stockMain">
-                <view class="stockName">{{ inv.product_name || `商品 #${inv.product_id || ''}` }}</view>
-                <view class="stockMeta">{{ inv.store_name || '—' }} · ID {{ inv.product_id || '-' }}</view>
-              </view>
-              <view class="stockRight">
-                <view v-if="isLowStock(inv)" class="pillWarn">偏低</view>
-                <view :class="['stockQty', isLowStock(inv) ? 'stockQty--warn' : '']">
-                  {{ formatQty(inv.quantity) }}
-                  <text class="stockUnit">{{ inv.unit || '' }}</text>
+        <view v-else-if="!groupedSections.length" class="hint card">当前分类暂无库存数据</view>
+        <view v-else class="stockSections">
+          <view v-for="section in groupedSections" :key="section.key" class="stockSection">
+            <view class="sectionHead">
+              <view class="sectionBar" />
+              <view class="sectionName">{{ section.name }}</view>
+              <view class="sectionCount">{{ section.rows.length }} 个 SKU</view>
+              <view v-if="section.lowCount" class="sectionLow">{{ section.lowCount }} 个偏低</view>
+            </view>
+            <view class="stockCard">
+              <view v-for="inv in section.rows" :key="inv.id" class="stockRow">
+                <view class="stockMain">
+                  <view class="stockName">{{ inv.product_name || `商品 #${inv.product_id || ''}` }}</view>
+                  <view class="stockMeta">{{ inv.store_name || '—' }} · ID {{ inv.product_id || '-' }}</view>
+                </view>
+                <view class="stockRight">
+                  <view :class="['stockQty', isLowStock(inv) ? 'stockQty--warn' : '']">
+                    {{ formatQty(inv.quantity) }}<text class="stockUnit">{{ inv.unit || '' }}</text>
+                  </view>
+                  <view v-if="isLowStock(inv)" class="pillWarn">偏低</view>
                 </view>
               </view>
             </view>
@@ -135,13 +140,6 @@ const categoryTabs = computed(() => {
 
 
 
-const activeCategoryLabel = computed(() => {
-  const hit = categoryTabs.value.find((tab) => tab.value === activeCategory.value)
-  return hit?.label || '全部'
-})
-
-
-
 const filteredList = computed(() => {
   if (activeCategory.value === 'all') return list.value
   return list.value.filter((i) => String(Number(i?.category_id || 0)) === activeCategory.value)
@@ -162,15 +160,32 @@ const totalQty = computed(() =>
 
 
 
-const sortedList = computed(() => {
-  const rows = [...filteredList.value]
-  rows.sort((a, b) => {
-    const wa = isLowStock(a) ? 0 : 1
-    const wb = isLowStock(b) ? 0 : 1
-    if (wa !== wb) return wa - wb
-    return qtyNum(a) - qtyNum(b)
+/** 按分类分组：分类顺序跟随分类 tab，组内偏低优先、数量升序 */
+const groupedSections = computed(() => {
+  const order = new Map<string, number>()
+  categoryTabs.value.forEach((tab, index) => order.set(tab.label, index))
+  const groups = new Map<string, StockRow[]>()
+  filteredList.value.forEach((inv) => {
+    const name = String(inv.category_name || '').trim() || '未分类'
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name)!.push(inv)
   })
-  return rows
+  return [...groups.entries()]
+    .sort((a, b) => (order.get(a[0]) ?? 999) - (order.get(b[0]) ?? 999))
+    .map(([name, rows]) => {
+      const sorted = [...rows].sort((a, b) => {
+        const wa = isLowStock(a) ? 0 : 1
+        const wb = isLowStock(b) ? 0 : 1
+        if (wa !== wb) return wa - wb
+        return qtyNum(a) - qtyNum(b)
+      })
+      return {
+        key: name,
+        name,
+        rows: sorted,
+        lowCount: sorted.filter((inv) => isLowStock(inv)).length
+      }
+    })
 })
 
 function getProductCategoryId(product: SupplierProduct) {
