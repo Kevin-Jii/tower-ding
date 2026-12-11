@@ -112,6 +112,9 @@
             <view class="levelTag">等级 {{ member.level ?? 1 }}</view>
           </view>
           <view class="memberIdentity"><text>{{ member.phone || '未填写手机号' }}</text><text>会员号：{{ member.uid || member.id }}</text></view>
+          <view v-if="memberTags(member).length" class="memberTags">
+            <text v-for="tag in memberTags(member)" :key="tag.key" class="memberTagChip" :style="tagChipStyle(tag)">{{ tag.name }}</text>
+          </view>
           <view class="memberBadges">
             <view class="balanceBadge">余额&nbsp; ¥{{ formatMoney(member.balance) }}</view>
             <view class="pointsBadge">积分&nbsp; {{ member.points ?? 0 }}</view>
@@ -254,6 +257,20 @@ function memberTags(member: Member) {
   return member.tags
     .map(normalizeTag)
     .filter((tag): tag is { key: string; name: string; color: string } => Boolean(tag))
+}
+
+/** 标签 chip 样式：有配置色用配置色的浅底描边，无色用默认蓝灰 */
+function tagChipStyle(tag: { color?: string }) {
+  const color = normalizeTagColor(tag?.color)
+  if (!color) return ''
+  const match = color.match(/^#([\da-f]{3}|[\da-f]{6})$/i)
+  if (!match) return `color: ${color}; border-color: ${color};`
+  let hex = match[1]
+  if (hex.length === 3) hex = hex.split('').map((char) => char + char).join('')
+  const red = parseInt(hex.slice(0, 2), 16)
+  const green = parseInt(hex.slice(2, 4), 16)
+  const blue = parseInt(hex.slice(4, 6), 16)
+  return `color: ${color}; border-color: rgba(${red}, ${green}, ${blue}, 0.32); background-color: rgba(${red}, ${green}, ${blue}, 0.12);`
 }
 
 function memberNameColor(member: Member) {

@@ -45,17 +45,17 @@
         </view>
       </view>
 
-      <view v-if="isTakeawayChannel" class="card takeawayCard">
-        <view class="totalLabel">外卖订单</view>
+      <view v-if="isPlatformOrderChannel" class="card takeawayCard">
+        <view class="totalLabel">{{ platformOrderKind }}订单</view>
         <view class="takeawayHint">{{ channelLabel }} 实际收入会覆盖商品明细销售额，商品明细只用于扣库存和成本核算</view>
         <view class="takeawayFields">
           <view class="takeawayField">
-            <view class="fieldLabel">外卖订单号</view>
-            <input class="input takeawayInput" type="number" maxlength="32" :value="orderNo" placeholder="如：1"
+            <view class="fieldLabel">{{ platformOrderKind }}订单号</view>
+            <input class="input takeawayInput" type="number" maxlength="32" :value="orderNo" :placeholder="isGroupBuyChannel ? '请输入团购订单号' : '如：1'"
               @input="onOrderNoInput" />
           </view>
           <view class="takeawayField">
-            <view class="fieldLabel">平台收入金额</view>
+            <view class="fieldLabel">{{ isGroupBuyChannel ? '团购金额（自定义）' : '平台收入金额' }}</view>
             <input class="input takeawayInput" type="digit" :value="incomeAmount" placeholder="0.00"
               @input="onIncomeAmountInput" />
           </view>
@@ -138,13 +138,13 @@
 
       <view class="card totalCard">
         <view class="totalLabel">金额设置</view>
-        <view v-if="isTakeawayChannel" class="amountSummary">
+        <view v-if="isPlatformOrderChannel" class="amountSummary">
           <view class="amountLine">
             <text>商品标价合计</text>
             <text>¥ {{ formatMoney(markedAmount) }}</text>
           </view>
           <view class="amountLine">
-            <text>平台收入金额</text>
+            <text>{{ isGroupBuyChannel ? '团购金额' : '平台收入金额' }}</text>
             <text>¥ {{ formatMoney(incomeAmount) }}</text>
           </view>
         </view>
@@ -464,6 +464,19 @@ const isTakeawayChannel = computed(() => {
 })
 
 
+const isGroupBuyChannel = computed(() => {
+  const text = `${channel.value} ${channelLabel.value}`.toLowerCase()
+  return ['抖音', '团购', '点评', 'douyin', 'tuangou', 'dianping'].some((keyword) => text.includes(keyword))
+})
+
+
+/** 外卖与团购都走平台订单：填订单号 + 自定义金额覆盖明细销售额 */
+const isPlatformOrderChannel = computed(() => isTakeawayChannel.value || isGroupBuyChannel.value)
+
+
+const platformOrderKind = computed(() => (isGroupBuyChannel.value ? '团购' : '外卖'))
+
+
 const todayDate = computed(() => dateText(new Date()))
 
 
@@ -546,7 +559,7 @@ function onChannelChange(e: ValueChangeEvent<number>) {
   const idx = Number(e?.detail?.value ?? -1)
   if (!Number.isInteger(idx) || idx < 0 || idx >= channelOptions.value.length) return
   channel.value = channelOptions.value[idx]?.value || ''
-  if (isTakeawayChannel.value) orderNo.value = numericOrderNo(orderNo.value)
+  if (isPlatformOrderChannel.value) orderNo.value = numericOrderNo(orderNo.value)
 }
 
 
@@ -596,7 +609,7 @@ async function loadEditAccount() {
     members.value = [account.member, ...members.value]
   }
   otherExpenseAmount.value = String(account.other_expense_amount ?? '')
-  orderNo.value = isTakeawayChannel.value ? numericOrderNo(account.order_no) : String(account.order_no || '')
+  orderNo.value = isPlatformOrderChannel.value ? numericOrderNo(account.order_no) : String(account.order_no || '')
   incomeAmount.value = String(account.total_amount ?? account.income_amount ?? '')
   billRemark.value = String(account.remark || '')
   giftWineEnabled.value = Number(account.is_gift_wine || 0) === 1
@@ -633,8 +646,8 @@ async function submit() {
     toast(channelOptions.value.length ? '请选择销售渠道' : '销售渠道字典未配置')
     return
   }
-  if (isTakeawayChannel.value && !orderNo.value) {
-    toast('请输入纯数字外卖订单号')
+  if (isPlatformOrderChannel.value && !orderNo.value) {
+    toast(isGroupBuyChannel.value ? '请输入团购订单号' : '请输入纯数字外卖订单号')
     return
   }
   const items: CreateStoreAccountItemReq[] = []
@@ -737,10 +750,10 @@ async function submit() {
     if (isSupplementMode.value) {
       payload.account_date = supplementDate.value
     }
-    if (isTakeawayChannel.value) {
+    if (isPlatformOrderChannel.value) {
       if (orderNo.value.trim()) payload.order_no = orderNo.value.trim()
       if (incomeAmount.value !== '') payload.income_amount = Number(incomeAmount.value || 0)
-      if (!payload.remark) payload.remark = `${channelLabel.value}外卖订单`
+      if (!payload.remark) payload.remark = `${channelLabel.value}${platformOrderKind.value}订单`
     }
     if (isEditMode.value) {
       await updateStoreAccount(auth.token, editAccountId, payload)
