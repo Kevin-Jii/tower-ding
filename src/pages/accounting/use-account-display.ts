@@ -8,21 +8,9 @@ import taobaoIcon from '../../assets/platforms/taobao.png'
 import wechatIcon from '../../assets/platforms/wechat.png'
 import type { AccountCardViewModel } from './components/account-card-types'
 import type { DictData, Member, MemberTag, StoreAccount } from '../../services/api'
-import { formatDateTime, parseDateTime, formatMoney, formatQuantity as formatQty, pad2 as pad } from '../../shared/format'
+import { formatDateTime, parseDateTime, formatMoney, formatQuantity as formatQty } from '../../shared/format'
 import { memberLabel } from '../../shared/member'
 import { toast } from '../../shared/feedback'
-
-export function businessDate() {
-  const now = new Date()
-  if (now.getHours() < 5) now.setDate(now.getDate() - 1)
-  now.setHours(0, 0, 0, 0)
-  return now
-}
-
-export function businessDateStr() {
-  const now = businessDate()
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
 
 export function useAccountDisplay(deps: {
   channelDict: Ref<Record<string, string>>

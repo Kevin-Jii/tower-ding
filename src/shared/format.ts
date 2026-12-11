@@ -93,3 +93,17 @@ export function moneyInputValue(event?: InputEventLike | null) {
   const [head, ...tail] = raw.split('.')
   return tail.length ? `${head}.${tail.join('').slice(0, 2)}` : head
 }
+
+/** 营业日：凌晨 5 点前算前一天 */
+export function businessDate() {
+  const now = new Date()
+  if (now.getHours() < 5) now.setDate(now.getDate() - 1)
+  now.setHours(0, 0, 0, 0)
+  return now
+}
+
+/** 营业日 yyyy-MM-dd */
+export function businessDateStr() {
+  const now = businessDate()
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
+}

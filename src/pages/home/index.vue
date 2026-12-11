@@ -186,7 +186,7 @@
 <script setup lang="ts">
 import Taro, { useDidShow, usePullDownRefresh } from "@tarojs/taro";
 
-import { computed, reactive, ref } from "vue";
+import { computed, ref } from "vue";
 
 import LucideIcon from "../../components/LucideIcon.vue";
 import RememberedAccountsSheet from "../../components/RememberedAccountsSheet.vue";
@@ -196,37 +196,23 @@ import {
   listAllInventories,
   listStoreAccounts,
   listStoreReturns,
-  updateUserProfile,
+  type InventoryWithProduct,
   type StoreAccount,
   type StoreReturn,
 } from "../../services/api";
 
 import { useAuthStore } from "../../stores/auth";
-import { formatMoney, pad2 as pad } from "../../shared/format";
-import {
-  readRememberedLogins,
-  rememberLogin,
-  type RememberedLogin,
-} from "../../shared/login-accounts";
-
-import type { LucideIconName } from "../../utils/lucide-icons";
+import { businessDateStr, formatMoney } from "../../shared/format";
+import { toast, toastError } from "../../shared/feedback";
 import { noopTouchMove } from "../../shared/ui";
-
-type HomeAction = {
-  title: string;
-  icon: LucideIconName;
-  tone: string;
-  color: string;
-  url: string;
-};
-
-type HomeTodo = {
-  text: string;
-  icon: LucideIconName;
-  tone: string;
-  color: string;
-  url: string;
-};
+import {
+  businessActions,
+  quickActions,
+  type HomeAction,
+  type HomeTodo,
+} from "./home-actions";
+import { useAccountSwitch } from "./use-account-switch";
+import { useProfileEditor } from "./use-profile-editor";
 
 const auth = useAuthStore();
 
@@ -242,23 +228,30 @@ const lowStockCount = ref(0);
 
 const pendingReturnCount = ref(0);
 
-const accountSheetOpen = ref(false);
-
-const switchingAccount = ref(false);
-
-const rememberedAccounts = ref<RememberedLogin[]>([]);
-
 const userMenuOpen = ref(false);
 
-const profileEditorOpen = ref(false);
+const {
+  accountSheetOpen,
+  switchingAccount,
+  rememberedAccounts,
+  rememberedAccountHint,
+  syncRememberedAccounts,
+  openAccountSheet,
+  onAvatarLongPress,
+  closeAccountSheet,
+  onUseOtherAccount,
+  onSelectRememberedAccount,
+} = useAccountSwitch({ auth, userMenuOpen });
 
-const savingProfile = ref(false);
-
-const profileForm = reactive({
-  nickname: "",
-  password: "",
-  confirmPassword: "",
-});
+const {
+  profileEditorOpen,
+  savingProfile,
+  profileForm,
+  openProfileEditor,
+  closeProfileEditor,
+  onProfileInput,
+  saveProfile,
+} = useProfileEditor({ auth, userMenuOpen, syncRememberedAccounts });
 
 const menuButtonRect = (() => {
   try {
@@ -330,114 +323,12 @@ const maskedCurrentPhone = computed(() => {
   return `${phone.slice(0, 3)} **** ${phone.slice(-4)}`;
 });
 
-const rememberedAccountHint = computed(() => {
-  const count = rememberedAccounts.value.length;
-  return count > 0 ? `${count} 个已记住账号` : "添加或登录其他账号";
-});
-
 const hasNotification = computed(
   () =>
     unpaidCount.value > 0 ||
     lowStockCount.value > 0 ||
     pendingReturnCount.value > 0,
 );
-
-const quickActions: HomeAction[] = [
-  {
-    title: "会员存酒",
-    icon: "bottle-wine",
-    tone: "sky",
-    color: "#2f80ed",
-    url: "/pages/member-wine/index",
-  },
-  {
-    title: "快速记账",
-    icon: "wallet-cards",
-    tone: "blue",
-    color: "#287fe5",
-    url: "/pages/accounting/create?mode=quick",
-  },
-  {
-    title: "库存查询",
-    icon: "package-search",
-    tone: "violet",
-    color: "#6b5cff",
-    url: "/pages/inventory/stock-list",
-  },
-  {
-    title: "入库出库",
-    icon: "arrow-down-up",
-    tone: "cyan",
-    color: "#2f80ed",
-    url: "/pages/inventory/form",
-  },
-];
-
-const businessActions: HomeAction[] = [
-  {
-    title: "会员管理",
-    icon: "users-round",
-    tone: "indigo",
-    color: "#3f7df4",
-    url: "/pages/member/index",
-  },
-  {
-    title: "B2B供货",
-    icon: "warehouse",
-    tone: "green",
-    color: "#35a853",
-    url: "/pages/b2b/supply-orders",
-  },
-  {
-    title: "门店返厂",
-    icon: "shopping-bag",
-    tone: "orange",
-    color: "#ff8b2c",
-    url: "/pages/store-return/index",
-  },
-  {
-    title: "报损自用",
-    icon: "wallet",
-    tone: "purple",
-    color: "#7c5ce8",
-    url: "/pages/inventory-loss/index",
-  },
-  {
-    title: "入库记录",
-    icon: "file-text",
-    tone: "sky",
-    color: "#2f80ed",
-    url: "/pages/inventory/orders?type=in",
-  },
-  {
-    title: "出库记录",
-    icon: "receipt-text",
-    tone: "purple",
-    color: "#7c5ce8",
-    url: "/pages/inventory/orders?type=out",
-  },
-  {
-    title: "门店支出",
-    icon: "wallet",
-    tone: "blue",
-    color: "#287fe5",
-    url: "/pages/store-expense/index",
-  },
-  {
-    title: "补记账单",
-    icon: "receipt-text",
-    tone: "purple",
-    color: "#7c5ce8",
-    url: "/pages/accounting/create?mode=supplement",
-  },
-  {
-    title: "库存盘点",
-    icon: "package-search",
-    tone: "violet",
-    color: "#6b5cff",
-    url: "/pages/inventory/index",
-  },
-];
 
 const businessPages = computed<HomeAction[][]>(() =>
   [businessActions.slice(0, 4), businessActions.slice(4)].filter(
@@ -487,24 +378,12 @@ const todos = computed<HomeTodo[]>(() => [
   },
 ]);
 
-function onBusinessPageChange(event: any) {
+function onBusinessPageChange(event: { detail?: { current?: number } }) {
   businessPageIndex.value = Number(event?.detail?.current || 0);
 }
 
-function businessDate() {
-  const now = new Date();
-  if (now.getHours() < 5) now.setDate(now.getDate() - 1);
-  now.setHours(0, 0, 0, 0);
-  return now;
-}
-
-function businessDateStr() {
-  const now = businessDate();
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-function isLowStock(row: any) {
-  const qty = Number(row?.quantity || 0);
+function isLowStock(row: InventoryWithProduct) {
+  const qty = Number(row.quantity || 0);
   return Number.isFinite(qty) && qty < 3;
 }
 
@@ -563,11 +442,8 @@ async function refresh() {
     unpaidCount.value = countUnpaid(unpaidRows);
     lowStockCount.value = inventories.filter(isLowStock).length;
     pendingReturnCount.value = (returnRows as StoreReturn[]).length;
-  } catch (err: any) {
-    Taro.showToast({
-      title: err?.message || "首页数据加载失败",
-      icon: "none",
-    });
+  } catch (err) {
+    toastError(err, "首页数据加载失败");
   }
 }
 
@@ -578,10 +454,6 @@ function go(url: string) {
     return;
   }
   Taro.navigateTo({ url });
-}
-
-function syncRememberedAccounts() {
-  rememberedAccounts.value = readRememberedLogins();
 }
 
 function toggleUserMenu() {
@@ -607,122 +479,7 @@ function openNotifications() {
     go("/pages/store-return/index");
     return;
   }
-  Taro.showToast({ title: "暂无待办提醒", icon: "none" });
-}
-
-function openAccountSheet() {
-  if (!auth.token || switchingAccount.value) return;
-  userMenuOpen.value = false;
-  syncRememberedAccounts();
-  accountSheetOpen.value = true;
-}
-
-function onAvatarLongPress() {
-  openAccountSheet();
-}
-
-function openProfileEditor() {
-  userMenuOpen.value = false;
-  profileForm.nickname = String(auth.user?.nickname || "");
-  profileForm.password = "";
-  profileForm.confirmPassword = "";
-  profileEditorOpen.value = true;
-}
-
-function closeProfileEditor() {
-  if (savingProfile.value) return;
-  profileEditorOpen.value = false;
-}
-
-function onProfileInput(
-  field: "nickname" | "password" | "confirmPassword",
-  event: any,
-) {
-  const value = String(event?.detail?.value || "");
-  profileForm[field] = field === "nickname" ? value.trimStart() : value;
-}
-
-async function saveProfile() {
-  if (!auth.token || savingProfile.value) return;
-  const nickname = profileForm.nickname.trim();
-  const password = profileForm.password;
-  const confirmPassword = profileForm.confirmPassword;
-  const oldNickname = String(auth.user?.nickname || "");
-  const phone = String(auth.user?.phone || "");
-
-  if (!nickname) {
-    Taro.showToast({ title: "昵称不能为空", icon: "none" });
-    return;
-  }
-  if (password && password.length < 6) {
-    Taro.showToast({ title: "新密码至少 6 位", icon: "none" });
-    return;
-  }
-  if (password !== confirmPassword) {
-    Taro.showToast({ title: "两次输入的密码不一致", icon: "none" });
-    return;
-  }
-  if (nickname === oldNickname && !password) {
-    Taro.showToast({ title: "用户信息没有变化", icon: "none" });
-    return;
-  }
-
-  savingProfile.value = true;
-  Taro.showLoading({ title: "保存中" });
-  try {
-    await updateUserProfile(auth.token, {
-      nickname,
-      ...(password ? { password } : {}),
-    });
-    if (password && phone) {
-      const remembered = readRememberedLogins().find(
-        (item) => item.phone === phone,
-      );
-      if (remembered) rememberLogin(phone, password);
-    }
-    try {
-      await auth.refreshProfile();
-    } catch {
-      if (auth.user) auth.user.nickname = nickname;
-    }
-    syncRememberedAccounts();
-    profileEditorOpen.value = false;
-    Taro.showToast({ title: "用户信息已更新", icon: "success" });
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || "保存失败", icon: "none" });
-  } finally {
-    Taro.hideLoading();
-    savingProfile.value = false;
-  }
-}
-
-function closeAccountSheet() {
-  if (switchingAccount.value) return;
-  accountSheetOpen.value = false;
-}
-
-function onUseOtherAccount() {
-  if (switchingAccount.value) return;
-  accountSheetOpen.value = false;
-  auth.logout();
-  Taro.reLaunch({ url: "/pages/login/index" });
-}
-
-async function onSelectRememberedAccount(account: RememberedLogin) {
-  if (switchingAccount.value) return;
-  switchingAccount.value = true;
-  Taro.showLoading({ title: "切换中" });
-  try {
-    await auth.login(account.phone, account.password);
-    rememberLogin(account.phone, account.password);
-    accountSheetOpen.value = false;
-    Taro.reLaunch({ url: "/pages/home/index" });
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || "切换账号失败", icon: "none" });
-  } finally {
-    Taro.hideLoading();
-    switchingAccount.value = false;
-  }
+  toast("暂无待办提醒");
 }
 
 useDidShow(() => {
