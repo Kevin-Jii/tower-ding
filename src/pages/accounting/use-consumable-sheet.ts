@@ -1,5 +1,4 @@
 import { computed, ref } from 'vue'
-import Taro from '@tarojs/taro'
 import {
   bindStoreAccountConsumables,
   getStoreAccountDetail,
@@ -9,15 +8,17 @@ import {
 } from '../../services/api'
 import type { useAuthStore } from '../../stores/auth'
 import { formatMoney, moneyInputValue } from '../../shared/format'
+import { toast, toastError, toastSuccess } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
 
 export function useConsumableSheet(deps: {
   auth: ReturnType<typeof useAuthStore>
   refresh: (reset?: boolean) => Promise<void>
-  isReadOnlyAccount: (item?: StoreAccount | null) => boolean
+  guardEditable: (item: StoreAccount) => boolean
   isCanceledAccount: (item?: StoreAccount | null) => boolean
   hasConsumables: (item: StoreAccount) => boolean
 }) {
-  const { auth, refresh, isReadOnlyAccount, isCanceledAccount, hasConsumables } = deps
+  const { auth, refresh, guardEditable, isCanceledAccount, hasConsumables } = deps
 
   const consumableSheetOpen = ref(false)
 
@@ -66,16 +67,9 @@ export function useConsumableSheet(deps: {
   }
 
   async function openConsumableSheet(item: StoreAccount) {
-    if (isReadOnlyAccount(item)) {
-      Taro.showToast({ title: 'B2B账单仅供查看', icon: 'none' })
-      return
-    }
-    if (isCanceledAccount(item)) {
-      Taro.showToast({ title: '已作废订单不可编辑', icon: 'none' })
-      return
-    }
+    if (!guardEditable(item)) return
     if (hasConsumables(item)) {
-      Taro.showToast({ title: '已绑定耗材，不能再次绑定', icon: 'none' })
+      toast('已绑定耗材，不能再次绑定')
       return
     }
     consumableTarget.value = item
@@ -85,7 +79,7 @@ export function useConsumableSheet(deps: {
       if (auth.token) {
         const full = await getStoreAccountDetail(auth.token, item.id)
         if (isCanceledAccount(full)) {
-          Taro.showToast({ title: '已作废订单不可编辑', icon: 'none' })
+          toast('已作废订单不可编辑')
           return
         }
         if (full.consumables?.length) {
@@ -136,32 +130,26 @@ export function useConsumableSheet(deps: {
     return consumableProductOptions.value[i]?.label || '请选择消耗品'
   }
 
-  function onConsumableProductChange(idx: number, e: any) {
+  function onConsumableProductChange(idx: number, e: ValueChangeEvent<number>) {
     const i = Number(e?.detail?.value ?? 0)
     consumableLines.value[idx].consumable_product_id = Number(consumableProductOptions.value[i]?.value || 0)
   }
 
-  function onConsumableQtyInput(idx: number, e: any) {
+  function onConsumableQtyInput(idx: number, e: ValueChangeEvent) {
     consumableLines.value[idx].quantity = moneyInputValue(e)
   }
 
-  function onConsumableNameInput(idx: number, e: any) {
+  function onConsumableNameInput(idx: number, e: ValueChangeEvent) {
     consumableLines.value[idx].name = String(e?.detail?.value || '')
   }
 
-  function onConsumableAmountInput(idx: number, e: any) {
+  function onConsumableAmountInput(idx: number, e: ValueChangeEvent) {
     consumableLines.value[idx].amount = moneyInputValue(e)
   }
 
   async function saveConsumables() {
     if (!auth.token || !consumableTarget.value || consumableSaving.value) return
-    if (isReadOnlyAccount(consumableTarget.value)) {
-      Taro.showToast({ title: 'B2B账单仅供查看', icon: 'none' })
-      consumableSheetOpen.value = false
-      return
-    }
-    if (isCanceledAccount(consumableTarget.value)) {
-      Taro.showToast({ title: '已作废订单不可编辑', icon: 'none' })
+    if (!guardEditable(consumableTarget.value)) {
       consumableSheetOpen.value = false
       return
     }
@@ -171,7 +159,7 @@ export function useConsumableSheet(deps: {
         const name = line.name.trim()
         const amount = Number(line.amount || 0)
         if (!name || !(amount > 0)) {
-          Taro.showToast({ title: '请填写自定义消耗品名称和金额', icon: 'none' })
+          toast('请填写自定义消耗品名称和金额')
           return
         }
         consumables.push({ product_id: 0, product_name: name, quantity: 1, amount })
@@ -182,17 +170,17 @@ export function useConsumableSheet(deps: {
       if (productID > 0 && quantity > 0) consumables.push({ consumable_product_id: productID, quantity })
     }
     if (!consumables.length) {
-      Taro.showToast({ title: '请至少选择一条消耗品', icon: 'none' })
+      toast('请至少选择一条消耗品')
       return
     }
     consumableSaving.value = true
     try {
       await bindStoreAccountConsumables(auth.token, consumableTarget.value.id, { consumables })
-      Taro.showToast({ title: '已保存', icon: 'success' })
+      toastSuccess('已保存')
       consumableSheetOpen.value = false
       await refresh()
-    } catch (err: any) {
-      Taro.showToast({ title: err?.message || '保存失败', icon: 'none' })
+    } catch (err) {
+      toastError(err, '保存失败')
     } finally {
       consumableSaving.value = false
     }

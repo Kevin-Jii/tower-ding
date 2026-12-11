@@ -1,6 +1,7 @@
 import { ref, type Ref } from 'vue'
 import Taro from '@tarojs/taro'
 import type { StoreAccount } from '../../services/api'
+import type { TouchPointEvent } from '../../shared/ui'
 
 export function useAccountSwipe(deps: {
   canCancelAccount: (item: StoreAccount) => boolean
@@ -49,7 +50,7 @@ export function useAccountSwipe(deps: {
     return ''
   }
 
-  function onRowTouchStart(item: StoreAccount, e: any) {
+  function onRowTouchStart(item: StoreAccount, e: TouchPointEvent) {
     if (cancelingId.value || !canCancelAccount(item)) return
     const touch = e?.touches?.[0]
     if (!touch) return
@@ -61,7 +62,7 @@ export function useAccountSwipe(deps: {
     swipeDeltaX.value = swipeStartOpen.value ? -cancelActionWidth : 0
   }
 
-  function onRowTouchMove(item: StoreAccount, e: any) {
+  function onRowTouchMove(item: StoreAccount, e: TouchPointEvent) {
     if (!canCancelAccount(item)) return
     if (swipeMovingId.value !== item.id) return
     const touch = e?.touches?.[0]

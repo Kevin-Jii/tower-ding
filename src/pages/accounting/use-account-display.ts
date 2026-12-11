@@ -10,6 +10,7 @@ import type { AccountCardViewModel } from './components/account-card-types'
 import type { DictData, Member, MemberTag, StoreAccount } from '../../services/api'
 import { formatDateTime, parseDateTime, formatMoney, formatQuantity as formatQty, pad2 as pad } from '../../shared/format'
 import { memberLabel } from '../../shared/member'
+import { toast } from '../../shared/feedback'
 
 export function businessDate() {
   const now = new Date()
@@ -160,6 +161,18 @@ export function useAccountDisplay(deps: {
     return item?.is_read_only === true || item?.source_type === 'b2b_supply_order'
   }
 
+  function guardEditable(item: StoreAccount): boolean {
+    if (isReadOnlyAccount(item)) {
+      toast('B2B账单仅供查看')
+      return false
+    }
+    if (isCanceledAccount(item)) {
+      toast('已作废订单不可编辑')
+      return false
+    }
+    return true
+  }
+
   function canCancelAccount(item: StoreAccount) {
     if (isCanceledAccount(item) || isReadOnlyAccount(item)) return false
     if (typeof item.can_cancel === 'boolean') return item.can_cancel
@@ -294,6 +307,7 @@ export function useAccountDisplay(deps: {
     paymentStatusLabel,
     isCanceledAccount,
     isReadOnlyAccount,
+    guardEditable,
     canCancelAccount,
     canEditAccount,
     accountCreatedAt,

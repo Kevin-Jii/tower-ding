@@ -62,11 +62,7 @@
       </scroll-view>
     </view>
 
-    <view v-if="filterSheetOpen" class="metaMask" @tap="closeFilterSheet">
-      <view class="metaSheet" @tap.stop>
-        <view class="sheetHandle" />
-        <view class="sheetTitle">筛选条件</view>
-
+    <BottomSheet v-if="filterSheetOpen" title="筛选条件" @close="closeFilterSheet">
         <view class="editRow">
           <view class="editLabel">会员搜索</view>
           <input class="filterInput" :value="memberKeyword" placeholder="姓名 / 手机号 / 会员号" confirm-type="search"
@@ -81,19 +77,14 @@
           </picker>
         </view>
 
-        <view class="sheetActions">
+        <template #actions>
           <view class="btn btn--ghost sheetBtn" @tap="resetFilters">重置</view>
           <view class="btn sheetBtn" @tap="applyFilters">确定</view>
-        </view>
-      </view>
-    </view>
+        </template>
+    </BottomSheet>
 
-    <view v-if="metaSheetOpen" class="metaMask" @tap="closeMetaSheet">
-      <view class="metaSheet" @tap.stop>
-        <view class="sheetHandle" />
-        <view class="sheetTitle">编辑记账</view>
-        <view class="sheetSub">{{ editingAccount?.account_no || `记账 #${editingAccount?.id || ''}` }}</view>
-
+    <BottomSheet v-if="metaSheetOpen" title="编辑记账"
+      :subtitle="editingAccount?.account_no || `记账 #${editingAccount?.id || ''}`" @close="closeMetaSheet">
         <view v-if="editingAccount && canEditAccount(editingAccount)" class="editProductsBtn" @tap="goEditAccountProducts()">
           <view>
             <view class="editProductsTitle">编辑商品明细</view>
@@ -102,21 +93,11 @@
           <text class="editProductsArrow">›</text>
         </view>
 
-        <view class="switchRow">
-          <view>
-            <view class="editLabel">支付状态</view>
-            <view class="switchHint">{{ paymentStatus === 1 ? '已支付' : '未支付' }}</view>
-          </view>
-          <Switch color="#17202a" :checked="paymentStatus === 1" @change="onPaymentStatusSwitch" />
-        </view>
+        <SwitchRow label="支付状态" :hint="paymentStatus === 1 ? '已支付' : '未支付'"
+          :checked="paymentStatus === 1" @change="onPaymentStatusSwitch" />
 
-        <view class="switchRow">
-          <view>
-            <view class="editLabel">是否跑腿</view>
-            <view class="switchHint">{{ editIsErrandOrder === 1 ? '跑腿订单' : '普通订单' }}</view>
-          </view>
-          <Switch color="#17202a" :checked="editIsErrandOrder === 1" @change="onErrandSwitch" />
-        </view>
+        <SwitchRow label="是否跑腿" :hint="editIsErrandOrder === 1 ? '跑腿订单' : '普通订单'"
+          :checked="editIsErrandOrder === 1" @change="onErrandSwitch" />
 
         <view v-if="editIsErrandOrder === 1" class="editRow">
           <view class="editLabel">跑腿费用</view>
@@ -124,13 +105,8 @@
             @input="onEditErrandFeeInput" />
         </view>
 
-        <view class="switchRow">
-          <view>
-            <view class="editLabel">是否抹零</view>
-            <view class="switchHint">{{ editIsRounding === 1 ? '抹零订单' : '不抹零' }}</view>
-          </view>
-          <Switch color="#17202a" :checked="editIsRounding === 1" @change="onRoundingSwitch" />
-        </view>
+        <SwitchRow label="是否抹零" :hint="editIsRounding === 1 ? '抹零订单' : '不抹零'"
+          :checked="editIsRounding === 1" @change="onRoundingSwitch" />
 
         <view v-if="editIsRounding === 1" class="editRow">
           <view class="editLabel">抹零金额</view>
@@ -138,21 +114,16 @@
             @input="onEditRoundingAmountInput" />
         </view>
 
-        <view class="sheetActions">
+        <template #actions>
           <view class="btn btn--ghost sheetBtn" @tap="closeMetaSheet">取消</view>
           <view :class="['btn', 'sheetBtn', savingMeta ? 'btn--disabled' : '']" @tap="saveAccountMeta">
             {{ savingMeta ? '保存中...' : '保存设置' }}
           </view>
-        </view>
-      </view>
-    </view>
+        </template>
+    </BottomSheet>
 
-    <view v-if="consumableSheetOpen" class="metaMask" @tap="closeConsumableSheet">
-      <view class="metaSheet" @tap.stop>
-        <view class="sheetHandle" />
-        <view class="sheetTitle">绑定消耗品</view>
-        <view class="sheetSub">{{ consumableTarget?.account_no || `记账 #${consumableTarget?.id || ''}` }}</view>
-
+    <BottomSheet v-if="consumableSheetOpen" title="绑定消耗品"
+      :subtitle="consumableTarget?.account_no || `记账 #${consumableTarget?.id || ''}`" @close="closeConsumableSheet">
         <view v-for="(line, idx) in consumableLines" :key="idx" class="consumeLine">
           <view class="lineHead">
             <view class="lineTitle">消耗品 {{ idx + 1 }}</view>
@@ -198,23 +169,24 @@
 
         <view class="consumeTotal">消耗品合计 ¥{{ formatMoney(consumableBindTotal) }}</view>
 
-        <view class="sheetActions">
+        <template #actions>
           <view class="btn btn--ghost sheetBtn" @tap="addConsumableLine">加一行</view>
           <view :class="['btn', 'sheetBtn', consumableSaving ? 'btn--disabled' : '']" @tap="saveConsumables">
             {{ consumableSaving ? '保存中...' : '保存消耗品' }}
           </view>
-        </view>
-      </view>
-    </view>
+        </template>
+    </BottomSheet>
 
   </view>
 </template>
 
 <script setup lang="ts">
-import { Picker, Switch } from '@tarojs/components'
+import { Picker } from '@tarojs/components'
 import Taro, { useDidShow, usePullDownRefresh, useReachBottom } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LucideIcon from '../../components/LucideIcon.vue'
+import BottomSheet from '../../components/BottomSheet.vue'
+import SwitchRow from '../../components/SwitchRow.vue'
 import AccountingRecordCard from './components/AccountingRecordCard.vue'
 import B2BRecordCard from './components/B2BRecordCard.vue'
 import CanceledRecordCard from './components/CanceledRecordCard.vue'
@@ -230,6 +202,8 @@ import {
 } from '../../services/api'
 import { useAuthStore } from '../../stores/auth'
 import { parseDateTime, formatMoney } from '../../shared/format'
+import { toastError, toastSuccess } from '../../shared/feedback'
+import type { ValueChangeEvent } from '../../shared/ui'
 import { businessDateStr, useAccountDisplay } from './use-account-display'
 import { useConsumableSheet } from './use-consumable-sheet'
 import { useAccountMetaSheet } from './use-account-meta-sheet'
@@ -271,6 +245,7 @@ const {
   paymentStatusLabel,
   isCanceledAccount,
   isReadOnlyAccount,
+  guardEditable,
   canCancelAccount,
   canEditAccount,
   accountCreatedAt,
@@ -339,16 +314,16 @@ const totalTurnoverAmount = computed(() => {
   return Number(stats.value?.total_turnover_amount ?? stats.value?.gross_total_amount ?? stats.value?.total_amount ?? 0)
 })
 
-function onAccountDateChange(e: any) {
+function onAccountDateChange(e: ValueChangeEvent) {
   accountDate.value = String(e?.detail?.value || '').trim()
   void refresh()
 }
 
-function onMemberKeywordInput(e: any) {
+function onMemberKeywordInput(e: ValueChangeEvent) {
   memberKeyword.value = String(e?.detail?.value || '')
 }
 
-function onPaymentFilterChange(e: any) {
+function onPaymentFilterChange(e: ValueChangeEvent<number>) {
   const idx = Number(e?.detail?.value ?? 0)
   paymentFilter.value = paymentFilterOptions[idx]?.value || 0
 }
@@ -441,8 +416,8 @@ async function refresh(reset = true) {
     hasMore.value = accounts.length >= pageSize
     if (hasMore.value) page.value = currentPage + 1
     stats.value = accountStats
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '加载失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '加载失败')
   } finally {
     loadingMore.value = false
   }
@@ -538,11 +513,11 @@ async function cancelAccount(item: StoreAccount) {
   cancelingId.value = item.id
   try {
     await cancelStoreAccount(auth.token, item.id, { remark: '小程序作废账单' })
-    Taro.showToast({ title: '已作废', icon: 'success' })
+    toastSuccess('已作废')
     closeSwipe()
     await refresh(true)
-  } catch (err: any) {
-    Taro.showToast({ title: err?.message || '作废失败', icon: 'none' })
+  } catch (err) {
+    toastError(err, '作废失败')
   } finally {
     cancelingId.value = 0
   }
@@ -569,8 +544,7 @@ const {
 } = useAccountMetaSheet({
   auth,
   refresh,
-  isReadOnlyAccount,
-  isCanceledAccount,
+  guardEditable,
   canOpenMetaSheet,
   hasConsumables,
   paymentStatusValue
@@ -603,7 +577,7 @@ const {
   onConsumableNameInput,
   onConsumableAmountInput,
   saveConsumables
-} = useConsumableSheet({ auth, refresh, isReadOnlyAccount, isCanceledAccount, hasConsumables })
+} = useConsumableSheet({ auth, refresh, guardEditable, isCanceledAccount, hasConsumables })
 
 useDidShow(() => refresh(true))
 

@@ -1,0 +1,46 @@
+.metaMask {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(15, 23, 42, 0.42);
+  display: flex;
+  align-items: flex-end;
+}
+
+.metaSheet {
+  width: 100%;
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 18px 24px calc(22px + var(--page-safe-bottom));
+  border-radius: 28px 28px 0 0;
+  background: #fff;
+  box-shadow: 0 -18px 48px rgba(15, 23, 42, 0.18);
+  box-sizing: border-box;
+}
+
+.sheetHandle {
+  width: 64px;
+  height: 8px;
+  border-radius: 8px;
+  background: #d7dee9;
+  margin: 0 auto 18px;
+}
+
+.sheetTitle {
+  color: #17202a;
+  font-size: 34px;
+  font-weight: 900;
+}
+
+.sheetSub {
+  margin-top: 6px;
+  color: #687385;
+  font-size: 22px;
+}
+
+.sheetActions {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}

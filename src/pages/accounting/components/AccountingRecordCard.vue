@@ -39,19 +39,15 @@
 </template>
 
 <script setup lang="ts">
-import { type PropType } from 'vue'
-
 import LucideIcon from '../../../components/LucideIcon.vue'
 
 import type { AccountCardViewModel } from './account-card-types'
 
 defineOptions({ name: 'AccountingRecordCard' })
 
-defineProps({
-  view: { type: Object as PropType<AccountCardViewModel>, required: true }
-})
+defineProps<{ view: AccountCardViewModel }>()
 
-const emit = defineEmits(['tap', 'bind-consumables', 'edit', 'configure'])
+const emit = defineEmits<{ tap: []; 'bind-consumables': []; edit: []; configure: [] }>()
 
 const onTap = () => emit('tap')
 const onBindConsumables = () => emit('bind-consumables')
