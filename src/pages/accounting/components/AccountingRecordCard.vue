@@ -30,9 +30,11 @@
       <view class="operatorMeta"><LucideIcon name="clock" color="#8792a2" :size="15" :stroke-width="1.9" /><text>{{ view.createdAt }}</text></view>
     </view>
     <view class="recordActions" @tap.stop>
+      <!-- 消耗品按钮先不显示，需要时取消注释即可
       <view v-if="view.canBindConsumables" class="miniBtn" @tap="onBindConsumables"><LucideIcon name="package-plus" :size="16" /><text>消耗品</text></view>
-      <view v-if="view.canEdit" class="iconBtn" @tap="onEdit"><LucideIcon name="pencil" color="#17202a" :size="17" :stroke-width="2.25" /></view>
-      <view v-if="view.canConfigure" class="iconBtn" @tap="onConfigure"><LucideIcon name="settings" color="#17202a" :size="17" :stroke-width="2.25" /></view>
+      -->
+      <view v-if="view.canEdit" class="iconBtn" @tap="onEdit"><LucideIcon name="pencil" color="#334155" :size="15" :stroke-width="2.25" /><text>编辑</text></view>
+      <view v-if="view.canConfigure" class="iconBtn" @tap="onConfigure"><LucideIcon name="settings" color="#334155" :size="15" :stroke-width="2.25" /><text>设置</text></view>
     </view>
   </view>
 </view>

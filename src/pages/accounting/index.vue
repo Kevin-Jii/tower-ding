@@ -17,6 +17,7 @@
             <view class="metricAmountRow">
               <view class="metricValue">¥ {{ formatMoney(totalTurnoverAmount) }}</view>
             </view>
+            <view class="metricSub">共 {{ stats?.count ?? 0 }} 笔记账</view>
           </view>
           <view class="quickSquare" @tap="goCreate('quick')">
             <text class="quickSquareIcon">＋</text>
@@ -47,7 +48,7 @@
             </template>
             <template v-else>
               <view v-if="canCancelAccount(item)"
-                :class="['swipeDelete', swipeMovingId === item.id || swipeOpenId === item.id ? 'swipeDelete--visible' : '', cancelingId === item.id ? 'swipeDelete--loading' : '']"
+                :class="['swipeDelete', swipeActiveId === item.id || swipeOpenId === item.id ? 'swipeDelete--visible' : '', cancelingId === item.id ? 'swipeDelete--loading' : '']"
                 @tap.stop="confirmCancelAccount(item)">{{ cancelingId === item.id ? '作废中' : '作废' }}</view>
               <view class="swipeContent" :style="rowTranslateX(item)" @touchstart="onRowTouchStart(item, $event)"
                 @touchmove="onRowTouchMove(item, $event)" @touchend="onRowTouchEnd(item)" @touchcancel="onRowTouchEnd(item)">
@@ -480,7 +481,7 @@ function openDetail(item: StoreAccount) {
 
 const {
   swipeOpenId,
-  swipeMovingId,
+  swipeActiveId,
   swipeStartX,
   swipeStartY,
   swipeStartOpen,
