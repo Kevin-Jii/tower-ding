@@ -23,7 +23,7 @@
               {{ row.type === 2 ? '出库' : '入库' }}
             </view>
           </view>
-          <view class="rowReason">{{ row.reason || '—' }}</view>
+          <view class="rowReason">{{ reasonName(row.reason) }}</view>
           <view class="rowFoot">
             <view class="rowMeta">共 {{ formatQty(row.total_quantity) }} · {{ row.item_count ?? row.items?.length ?? 0 }} 种</view>
             <view class="rowMeta">{{ row.operator_name || '—' }}</view>
@@ -49,6 +49,7 @@ import { useAuthStore } from '../../stores/auth'
 
 import { formatDateMinute as formatDate, formatQuantityFixed as formatQty } from '../../shared/format'
 import { toastError } from '../../shared/feedback'
+import { useReasonDict } from './use-reason-dict'
 
 
 const auth = useAuthStore()
@@ -58,6 +59,8 @@ const router = useRouter()
 
 
 const list = ref<InventoryOrder[]>([])
+
+const { loadReasonDict, reasonName } = useReasonDict(auth)
 
 
 const typeFilter = ref<number | undefined>(undefined)
@@ -112,6 +115,7 @@ function openDetail(id: number) {
 
 useDidShow(() => {
   applyRouteType()
+  void loadReasonDict()
   void refresh()
 })
 

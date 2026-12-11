@@ -7,7 +7,7 @@
 
       <view class="hero card card-dark">
         <view class="heroLabel">{{ detail?.type === 2 ? '出库' : '入库' }}</view>
-        <view class="heroTitle">{{ detail?.reason || '—' }}</view>
+        <view class="heroTitle">{{ reasonName(detail?.reason) }}</view>
         <view class="heroSub">{{ detail?.store_name || '-' }} · {{ formatDate(detail?.created_at) }}</view>
         <view class="heroFooter">
           <view class="heroMeta">总量 {{ formatQty(detail?.total_quantity) }}</view>
@@ -74,6 +74,7 @@ import { useAuthStore } from '../../stores/auth'
 
 import { formatDateSecond as formatDate, formatQuantityFixed as formatQty } from '../../shared/format'
 import { toastError } from '../../shared/feedback'
+import { useReasonDict } from './use-reason-dict'
 
 
 const auth = useAuthStore()
@@ -86,6 +87,8 @@ const id = Number(router.params?.id || 0)
 
 
 const detail = ref<InventoryOrder | null>(null)
+
+const { loadReasonDict, reasonName } = useReasonDict(auth)
 
 function formatDay(v?: string) {
   if (!v) return ''
@@ -105,7 +108,10 @@ async function refresh() {
 
 
 
-useDidShow(() => refresh())
+useDidShow(() => {
+  void loadReasonDict()
+  void refresh()
+})
 </script>
 
 <style lang="less" src="./order-detail.less"></style>
