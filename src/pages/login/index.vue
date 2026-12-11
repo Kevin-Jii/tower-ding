@@ -65,6 +65,8 @@
         {{ !agreedTerms ? '请先勾选下方协议后使用微信登录' : needPhoneBind ? '该微信尚未绑定员工账号，授权手机号后自动绑定' : '已绑定微信的员工可直接登录' }}
       </view>
 
+      <view class="wechatLoginHint" @tap="onOpenWechatBind">管理员发了绑定二维码？点此扫码绑定微信</view>
+
       <view class="agreeRow">
         <view class="agreeCheckWrap" @tap.stop="agreedTerms = !agreedTerms">
           <view :class="['rememberCheck', agreedTerms ? 'rememberCheck--on' : '']">
@@ -198,6 +200,12 @@ function onOpenUserAgreement() {
 }
 
 
+
+function onOpenWechatBind() {
+  Taro.navigateTo({ url: '/pages/wechat-bind/index' }).catch(() => {
+    toast('打开绑定页失败')
+  })
+}
 
 function onOpenPrivacyPolicy() {
   Taro.navigateTo({ url: '/pages/login/privacy-policy' }).catch(() => {
